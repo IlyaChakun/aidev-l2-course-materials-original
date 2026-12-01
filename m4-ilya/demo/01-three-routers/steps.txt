@@ -1,0 +1,20 @@
+# Demo 1 · three routers. Run 1: a rule on state fields picks every hop.
+# Point at the three routes and at "LLM calls for routing: 0". t3 is the double charge: classify > human.
+$PY routers.py rule
+
+# Run 2: one gpt-4o-mini call classifies the request; Command picks the first hop.
+# The same three routes, one call per ticket. The triage entry names the class the model chose.
+$PY routers.py classifier
+
+# Run 3: a supervisor model picks every hop through its tools.
+# The same routes again, now 4 + 6 + 2 = 12 calls. Routing is a design choice; a model earns its call only on a judgement.
+$PY routers.py supervisor
+
+# Run 4: the Fact-checker sends one Send per claim. Three checks of 0.5 s finish together in superstep 2.
+$PY routers.py fanout
+
+# Run 5: the same fan-out without a reducer on "results": the superstep fails.
+$PY routers.py fanout --no-reducer
+
+# Optional, with time to spare: the first, ambiguous state summary. The supervisor re-checks an accepted draft until the turn cap in code stops it.
+$PY routers.py supervisor --vague

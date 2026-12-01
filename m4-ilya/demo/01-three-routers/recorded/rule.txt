@@ -1,0 +1,15 @@
+router: rule  ·  who picks the next node: a function on state fields, every hop
+
+t1  How long does the invitation link stay valid when I add a ne...
+    classify  >  operator  >  factchecker  >  submit
+    LLM calls for routing: 0
+
+t2  Can I add 4 extra seats on the Starter plan?
+    classify  >  operator  >  factchecker  >  operator  >  factchecker  >  submit
+    LLM calls for routing: 0
+
+t3  My card was charged twice for this month's Team plan: two id...
+    classify  >  human
+    LLM calls for routing: 0
+
+total LLM calls for routing: 0

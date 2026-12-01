@@ -1,0 +1,1942 @@
+<!doctype html>
+<html lang="en"><!-- set lang to the deck language -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M4 · From one agent to a system</title>
+<style>
+:root{
+  --bg:#f7f6f2; --surface:#ffffff; --surface-2:#f0eee8; --border:#dedad0;
+  --text:#1d1c1a; --muted:#6b675f; --accent:#c4561f; --accent-soft:#f6e3d8;
+  --good:#1f7a4d; --good-bg:#dcf1e4;
+  --bad:#a12a2a; --bad-bg:#f7d6d6;
+  --info:#245ea8; --info-bg:#dce8f7;
+  --ext:#6b3fa0; --ext-bg:#ebdff7;
+  --warn:#8a5a00; --warn-bg:#fbedc9;
+  --shadow:0 1px 2px rgba(0,0,0,.05),0 4px 16px rgba(0,0,0,.05);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#151513; --surface:#1e1d1b; --surface-2:#262522; --border:#38362f;
+    --text:#ecebe6; --muted:#a29e94; --accent:#ef8a55; --accent-soft:#3b261b;
+    --good:#6fd39d; --good-bg:#173326; --bad:#f08a8a; --bad-bg:#3b1818;
+    --info:#8ab6ef; --info-bg:#18273c; --ext:#c3a0ef; --ext-bg:#2b2040;
+    --warn:#f0c25c; --warn-bg:#352a10;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.3);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#151513; --surface:#1e1d1b; --surface-2:#262522; --border:#38362f;
+  --text:#ecebe6; --muted:#a29e94; --accent:#ef8a55; --accent-soft:#3b261b;
+  --good:#6fd39d; --good-bg:#173326; --bad:#f08a8a; --bad-bg:#3b1818;
+  --info:#8ab6ef; --info-bg:#18273c; --ext:#c3a0ef; --ext-bg:#2b2040;
+  --warn:#f0c25c; --warn-bg:#352a10;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.3);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font:18px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+code{font-size:.88em;background:var(--surface-2);padding:.08em .35em;border-radius:4px}
+a{color:var(--accent)}
+button{font:inherit;color:inherit}
+
+/* chrome */
+.top{position:fixed;top:0;left:0;right:0;height:52px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 16px;font-size:13px;color:var(--muted);z-index:5;background:var(--bg);border-bottom:1px solid var(--border)}
+.tracker{display:flex;gap:4px;min-width:0;overflow-x:auto;scrollbar-width:none}
+.tracker::-webkit-scrollbar{display:none}
+.tracker button{border:0;background:transparent;padding:5px 10px;border-radius:999px;cursor:pointer;font-size:13px;color:var(--muted);white-space:nowrap}
+.tracker button b{font-variant-numeric:tabular-nums;margin-right:5px;opacity:.7}
+.tracker button:hover{color:var(--text)}
+.tracker button.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.tracker button.done{color:var(--text)}
+.tracker .lay{margin-left:8px;font-weight:500}
+.tracker .lay .layer{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;letter-spacing:.02em}
+.tracker .lay i{font-style:normal;color:var(--muted);margin:0 3px}
+.controls{display:flex;gap:6px;align-items:center;flex:none}
+.btn{border:1px solid var(--border);background:var(--surface);padding:5px 11px;border-radius:8px;cursor:pointer;font-size:13px;white-space:nowrap;text-decoration:none;color:var(--text)}
+.btn:hover{border-color:var(--accent)}
+.btn kbd{font:11px ui-monospace,monospace;color:var(--muted);margin-left:4px}
+.progress{position:fixed;left:0;top:0;height:3px;background:var(--accent);transition:width .2s;z-index:6}
+
+/* slides */
+.deck{position:fixed;inset:52px 0 40px 0;overflow:hidden}
+.slide{position:absolute;inset:0;display:none;overflow-y:auto;padding:12px 16px 24px}
+.slide.on{display:block}
+.stage{max-width:1120px;min-height:100%;margin:0 auto;display:flex;flex-direction:column;justify-content:center;padding:10px 0}
+.eyebrow{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);font-weight:600;margin:0 0 8px}
+h1{font-size:clamp(30px,5vw,56px);line-height:1.08;letter-spacing:-.02em;margin:0 0 14px}
+h2{font-size:clamp(24px,3.1vw,36px);line-height:1.15;letter-spacing:-.015em;margin:0 0 20px;max-width:1000px}
+h3{margin:0 0 8px;font-size:14px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.lead{font-size:clamp(18px,2vw,23px);color:var(--muted);margin:0 0 18px;max-width:920px}
+.big{font-size:clamp(19px,2.1vw,25px);line-height:1.4;margin:0 0 14px}
+p{margin:0 0 10px}
+ul.points{margin:0 0 8px;padding:0;list-style:none}
+ul.points li{position:relative;padding:6px 0 6px 22px;font-size:clamp(17px,1.8vw,21px)}
+ul.points li:before{content:"";position:absolute;left:2px;top:18px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+ul.points li small{display:block;color:var(--muted);font-size:.8em}
+ol.steps{margin:0;padding:0;list-style:none;counter-reset:st}
+ol.steps li{counter-increment:st;position:relative;padding:6px 0 6px 38px;font-size:clamp(16px,1.7vw,20px)}
+ol.steps li:before{content:counter(st);position:absolute;left:0;top:7px;width:26px;height:26px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center}
+ol.steps li small{display:block;color:var(--muted);font-size:.82em}
+blockquote{margin:6px 0 16px;padding:12px 18px;border-left:4px solid var(--accent);background:var(--surface);border-radius:0 12px 12px 0;box-shadow:var(--shadow);font-size:clamp(18px,1.9vw,23px);line-height:1.4}
+blockquote cite{display:block;margin-top:6px;font-style:normal;font-size:14px;color:var(--muted)}
+blockquote.small{font-size:17px;padding:10px 16px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.cols.wide-l{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+.cols3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.cols4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.cols>*,.cols3>*,.cols4>*{min-width:0}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);padding:14px 16px}
+.card p{margin:0 0 6px;font-size:16px}
+.card p:last-child{margin-bottom:0}
+.card ul{margin:0;padding-left:18px;font-size:16px}
+.card li{margin:4px 0}
+.card.good{border-color:var(--good)}.card.good h3{color:var(--good)}
+.card.bad{border-color:var(--bad)}.card.bad h3{color:var(--bad)}
+.card.accent{border-color:var(--accent)}.card.accent h3{color:var(--accent)}
+table{border-collapse:collapse;width:100%;font-size:clamp(15px,1.55vw,18px);background:var(--surface);border-radius:12px;overflow:hidden;box-shadow:var(--shadow)}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--border);vertical-align:top}
+th{background:var(--surface-2);font-size:.78em;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+tr:last-child td{border-bottom:0}
+td small{display:block;color:var(--muted);font-size:.85em}
+pre.code{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 15px;font-size:clamp(12.5px,1.25vw,15px);line-height:1.5;overflow-x:auto;margin:0 0 12px;box-shadow:var(--shadow)}
+.k{color:var(--info)}.s{color:var(--good)}.e{color:var(--bad)}.c{color:var(--muted)}
+.pill{display:inline-block;font-size:12px;padding:2px 9px;border-radius:999px;font-weight:600;white-space:nowrap;vertical-align:middle}
+.p-good{background:var(--good-bg);color:var(--good)}.p-bad{background:var(--bad-bg);color:var(--bad)}
+.p-info{background:var(--info-bg);color:var(--info)}.p-ext{background:var(--ext-bg);color:var(--ext)}
+.p-warn{background:var(--warn-bg);color:var(--warn)}.p-mute{background:var(--surface-2);color:var(--muted)}
+/* Layer labels: the code level a slide works at, inside the eyebrow. Colour slots, not names: l-concept (no code level,
+   never shown in the tracker), l-n8n (no-code canvas), l-sdk (raw model API, hand-written code), l-graph (a framework). */
+.eyebrow .layer{display:inline-block;margin-left:10px;font-size:11px;padding:1px 8px;border-radius:999px;letter-spacing:.03em;vertical-align:1px}
+.l-concept{background:var(--surface-2);color:var(--muted)}.l-n8n{background:var(--warn-bg);color:var(--warn)}
+.l-sdk{background:var(--info-bg);color:var(--info)}.l-graph{background:var(--ext-bg);color:var(--ext)}
+.more{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.more button{border:1px dashed var(--border);background:transparent;color:var(--muted);padding:5px 12px;border-radius:999px;cursor:pointer;font-size:14px}
+.more button:hover{border-color:var(--accent);color:var(--accent)}
+.more button:before{content:"+ "}
+.more button.link:before{content:"↗ "}
+.muted{color:var(--muted)}
+.so{margin-top:18px;padding:10px 16px;border-radius:10px;background:var(--accent-soft);font-size:clamp(16px,1.6vw,19px)}
+.so b{color:var(--accent);text-transform:uppercase;font-size:12px;letter-spacing:.06em;margin-right:8px}
+.demo-tag{align-self:flex-start;display:inline-block;background:var(--accent);color:#fff;border-radius:8px;padding:3px 10px;font-size:13px;font-weight:700;letter-spacing:.04em;margin-bottom:10px}
+
+/* title + agenda */
+.title-slide h1{font-size:clamp(36px,6vw,72px)}
+.ideas{margin-top:22px;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.ideas div{border-top:2px solid var(--accent);padding-top:8px;font-size:16px;color:var(--muted)}
+.ideas div b{display:block;color:var(--text);font-size:13px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px}
+.agenda{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.agenda button{text-align:left;background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);padding:16px;cursor:pointer;display:flex;gap:14px;align-items:flex-start}
+.agenda button:hover{border-color:var(--accent)}
+.agenda .n{font-size:30px;font-weight:700;color:var(--accent);line-height:1;font-variant-numeric:tabular-nums}
+.agenda .t{display:block;font-weight:700;font-size:18px;margin-bottom:3px}
+.agenda .d{display:block;font-size:15px;color:var(--muted)}
+
+/* section divider */
+.divider .num{font-size:clamp(64px,10vw,120px);font-weight:800;line-height:.9;color:var(--accent);letter-spacing:-.04em;margin-bottom:10px}
+.divider h1{max-width:900px}
+.divider .inpart{margin-top:10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;max-width:1100px}
+.divider .inpart div{border-left:3px solid var(--accent);padding:4px 0 4px 12px;font-size:18px}
+.divider .inpart div small{display:block;color:var(--muted);font-size:14px}
+.divider blockquote{margin-top:28px;max-width:900px}
+
+/* optional components from M1 (keep if useful, delete if not):
+   history rail (.mrail, 5 columns = 5 revisions), why box, change list (ul.chg),
+   problem -> answer table (table.path), census numbers (.census), error anatomy (.anat),
+   before/after diagram size (svg.gw) */
+/* history */
+.mrail{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:0 0 14px;position:relative}
+.mrail:before{content:"";position:absolute;left:10%;right:10%;top:6px;height:2px;background:var(--border)}
+.mrail div{position:relative;text-align:center;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.mrail i{display:block;width:14px;height:14px;border-radius:50%;margin:0 auto 4px;background:var(--surface);border:2px solid var(--border)}
+.mrail .past i{border-color:var(--accent)}
+.mrail .on i{background:var(--accent);border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.mrail .on{color:var(--text);font-weight:700}
+.why{background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:10px 16px;margin:0 0 14px;font-size:clamp(16px,1.65vw,19px)}
+.lbl{display:inline-block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);margin-right:8px}
+ul.chg{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+ul.chg li{display:grid;grid-template-columns:104px minmax(0,1fr);gap:12px;align-items:start;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:9px 12px}
+ul.chg li .pill{justify-self:start;margin-top:3px}
+ul.chg li b{font-size:clamp(15px,1.6vw,18px)}
+ul.chg li span.ref{font-size:12px;color:var(--muted);margin-left:6px;white-space:nowrap}
+ul.chg li p{margin:2px 0 0;font-size:clamp(14px,1.45vw,16px);color:var(--muted)}
+.hwline{margin:12px 0 0;font-size:16px;padding:8px 14px;border:1px dashed var(--border);border-radius:10px}
+.hwline b{color:var(--accent)}
+table.path td:first-child{white-space:nowrap}
+table.path td:first-child b{display:block;font-variant-numeric:tabular-nums}
+table.path td.arrow{color:var(--accent);font-weight:700;padding-left:0;padding-right:0}
+.census{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-items:baseline}
+.census .v{font-size:28px;font-weight:800;color:var(--accent);font-variant-numeric:tabular-nums;text-align:right}
+.census .d{font-size:15px;color:var(--muted)}
+
+/* demos */
+.demo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.demo-grid>*{min-width:0}
+.prompt{font-size:clamp(17px,1.8vw,21px);background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px 16px;margin:0 0 14px}
+.prompt b{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em;display:block}
+#s19 .prompt pre{margin:5px 0 0;padding:0;border:0;background:none;box-shadow:none}
+#s19 .prompt pre code{padding:0;background:none}
+
+/* error anatomy */
+.anat{display:grid;gap:8px}
+.anat div{display:grid;grid-template-columns:190px minmax(0,1fr);gap:10px;font-size:16px;align-items:baseline}
+.anat code{justify-self:start}
+
+/* checklist */
+ul.check{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 18px}
+ul.check li{position:relative;padding:9px 12px 9px 40px;background:var(--surface);border:1px solid var(--border);border-radius:10px;font-size:clamp(15px,1.55vw,17px)}
+ul.check li:before{content:"";position:absolute;left:13px;top:12px;width:16px;height:16px;border:2px solid var(--accent);border-radius:4px}
+ul.check li small{display:block;color:var(--muted);font-size:.85em}
+
+/* diagram */
+svg.nm{width:100%;height:auto;max-height:40vh}
+svg.nm .ln{stroke:var(--border);stroke-width:2}
+svg.nm .hub{fill:var(--accent-soft);stroke:var(--accent);stroke-width:2}
+svg.nm .nd{fill:var(--surface);stroke:var(--muted);stroke-width:2}
+svg.nm text{fill:var(--text);font:600 15px -apple-system,BlinkMacSystemFont,sans-serif}
+svg.nm .lbl2{fill:var(--muted);font-weight:400;font-size:14px}
+svg.nm .sm{font-size:13px;font-weight:500}
+svg.nm .bad{fill:var(--bad);font-size:14px}
+svg.nm .good{fill:var(--good);font-size:14px}
+svg.gw{max-height:32vh;margin-bottom:12px}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:4px 0 18px;font-size:clamp(15px,1.7vw,19px)}
+.flow .box{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 14px;box-shadow:var(--shadow)}
+.flow .box.hl{border-color:var(--accent);background:var(--accent-soft)}
+.flow .box small{display:block;color:var(--muted);font-size:13px}
+.flow .arr{color:var(--muted)}
+
+/* watch list */
+.talks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.talk{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 14px}
+.talk .tt{font-weight:700;font-size:16px}
+.talk .tt a{color:var(--text);text-decoration:none;border-bottom:1px solid var(--border)}
+.talk .tt a:hover{border-color:var(--accent)}
+.talk .who{font-size:13px;color:var(--muted);margin:2px 0 6px}
+.talk .why2{font-size:14px;margin:0 0 8px}
+.talk .mo{display:flex;flex-wrap:wrap;gap:5px}
+.talk .mo a{font-size:12.5px;text-decoration:none;border:1px solid var(--border);border-radius:999px;padding:2px 9px;color:var(--text)}
+.talk .mo a b{color:var(--accent);font-variant-numeric:tabular-nums;margin-right:4px}
+.talk .mo a:hover{border-color:var(--accent)}
+
+/* bottom bar */
+.bottom{position:fixed;left:0;right:0;bottom:0;height:40px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 16px;font-size:13px;color:var(--muted);border-top:1px solid var(--border);background:var(--bg);z-index:8}
+.bottom .nav{display:flex;gap:6px;align-items:center}
+.counter{font-variant-numeric:tabular-nums;min-width:56px;text-align:center}
+
+/* modal */
+dialog{border:1px solid var(--border);border-radius:16px;background:var(--surface);color:var(--text);padding:0;width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 64px);box-shadow:0 20px 60px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog .dh{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--surface)}
+dialog .dh h3{margin:0;font-size:18px;text-transform:none;letter-spacing:0;color:var(--text)}
+dialog .db{padding:16px 20px 22px;font-size:16px;overflow-y:auto}
+dialog .db p{margin:0 0 10px}
+dialog .db ul,dialog .db ol{margin:0 0 10px;padding-left:22px}
+dialog .db li{margin:3px 0}
+dialog .db table{font-size:15px;box-shadow:none;border:1px solid var(--border);margin-bottom:12px}
+dialog .db blockquote{font-size:16px;box-shadow:none;border:1px solid var(--border);border-left:4px solid var(--accent)}
+dialog .db pre.code{font-size:13.5px;box-shadow:none}
+dialog .db h4{margin:16px 0 6px;font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+
+@media (max-width:860px){
+  body{font-size:16px}
+  .cols,.cols.wide-l,.cols3,.cols4,.agenda,.demo-grid,.talks,ul.check{grid-template-columns:minmax(0,1fr)}
+  .top .btn kbd,.bottom .keys{display:none}
+  table{display:block;overflow-x:auto}
+  .hide-sm{display:none}
+  ul.chg li{grid-template-columns:minmax(0,1fr)}
+  .anat div{grid-template-columns:minmax(0,1fr)}
+  .mrail div span{display:none}
+}
+@media (max-height:820px) and (min-width:861px){
+  .top{height:44px}.deck{inset:44px 0 34px 0}.bottom{height:34px}
+  .stage{padding:4px 0}
+  h2{font-size:clamp(22px,2.6vw,30px);margin-bottom:12px}
+  .eyebrow{margin-bottom:4px}
+  .mrail{margin-bottom:8px}
+  .why{padding:7px 14px;margin-bottom:10px;font-size:16px}
+  ul.chg{gap:6px} ul.chg li{padding:6px 12px}
+  ul.chg li b{font-size:16px} ul.chg li p{font-size:14px}
+  .hwline{margin-top:8px;padding:6px 12px;font-size:15px}
+  .so{margin-top:12px;padding:8px 14px;font-size:16px}
+  .more{margin-top:10px}
+  th,td{padding:7px 12px}
+  table{font-size:15px}
+  blockquote{padding:9px 16px;margin-bottom:12px;font-size:19px}
+  blockquote.small{font-size:16px}
+  .big{font-size:20px}
+  ul.points li{padding:4px 0 4px 22px;font-size:18px} ul.points li:before{top:15px}
+  ol.steps li{font-size:17px;padding:4px 0 4px 38px} ol.steps li:before{top:4px}
+  .card{padding:11px 14px}
+  pre.code{padding:9px 13px;font-size:13px}
+  svg.nm{max-height:34vh}
+  svg.gw{max-height:29vh;margin-bottom:8px}
+  .divider .num{font-size:72px}
+  .talk{padding:9px 12px}.talk .why2{margin-bottom:5px}
+}
+@media (max-height:740px) and (min-width:861px){
+  .mrail span{display:none} .mrail{margin-bottom:4px}
+  h2{font-size:24px;margin-bottom:10px}
+  ul.chg li p{font-size:13.5px}
+  .talks{gap:8px} .talk .mo a{padding:1px 8px}
+  .hwline{margin-top:6px;padding:4px 12px} .more{margin-top:6px} svg.gw{max-height:28vh;margin-bottom:6px} ul.chg{gap:4px} ul.chg li{padding:5px 12px}
+}
+/* Rich format (M2, M3): a Problem / Fix / Result row under the title, a source line under the evidence,
+   one Watch out or Terms line at the bottom. See deck-canon.md, "The rich format". */
+.explain{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.explain.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.explain>div{border-left:3px solid var(--accent);background:var(--surface-2);border-radius:0 8px 8px 0;padding:6px 10px;font-size:14.5px;line-height:1.35}
+.explain b{display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);margin-bottom:2px}
+.watch{display:flex;flex-wrap:wrap;gap:4px 18px;margin:10px 0 0;padding-top:7px;border-top:1px solid var(--border);font-size:13.5px;line-height:1.4;color:var(--muted)}
+.watch b{color:var(--text);font-weight:650;margin-right:4px}
+.src{font-size:13px;color:var(--muted);margin:10px 0 0;line-height:1.4}
+.src b{font-weight:600;color:var(--text)}
+table.compact td,table.compact th{padding:6px 10px}
+table.compact td{font-size:.92em}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+tr.hl td{background:var(--accent-soft)}
+pre.code.sm{font-size:clamp(11.5px,1.1vw,13.5px);line-height:1.45}
+svg.nm .ah{fill:var(--muted)}
+svg.nm .dash{stroke-dasharray:6 5}
+svg.nm .tiny{font-size:12px;font-weight:500}
+svg.nm .acc{fill:var(--accent)}
+svg.nm .goodbox{fill:var(--good-bg);stroke:var(--good);stroke-width:2}
+svg.nm .badbox{fill:var(--bad-bg);stroke:var(--bad);stroke-width:2}
+svg.nm .zone{fill:none;stroke:var(--accent);stroke-width:2;stroke-dasharray:7 5}
+/* Appendix mode: slides with data-main="false" sit behind the Appendix button. */
+[hidden]{display:none!important}
+.mode-on{background:var(--accent-soft)!important;color:var(--accent)!important;border-color:var(--accent)!important}
+.slide[data-main="false"] .eyebrow:after{content:"  ·  Appendix";color:var(--muted)}
+#modeNote{font-size:13px;color:var(--muted);text-align:right}
+@media (max-height:820px) and (min-width:861px){
+  .explain{margin-bottom:9px} .explain>div{font-size:14px;padding:5px 9px}
+  .watch{margin-top:7px;padding-top:5px;font-size:13px}
+  .src{margin-top:6px;font-size:12.5px}
+  pre.code.sm{font-size:12px}
+}
+@media (max-height:740px) and (min-width:861px){
+  pre.code.sm{font-size:11.5px;line-height:1.4}
+  .explain>div{font-size:13.5px}
+}
+@media (max-width:860px){.explain,.explain.two{grid-template-columns:minmax(0,1fr)}}
+
+/* M4 additions */
+svg.nm.mini{max-height:14vh;margin:0 0 6px}
+.card pre.code{box-shadow:none;margin:0 0 8px}
+.cols3 .card p{font-size:15px}
+.divider .inpart.toc{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 18px}
+.divider .inpart.toc div{font-size:17px;padding:2px 0 2px 12px}
+.divider .inpart.toc a{color:var(--text);font-weight:650;text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:3px}
+.divider .inpart.toc small{font-size:13.5px}
+.appx-link{display:inline-block;padding:4px 10px;border:1px solid var(--accent);border-radius:8px;background:var(--accent-soft);color:var(--text);font-size:15px;font-weight:650;line-height:1.35;text-decoration:none}
+.appx-link:hover,.appx-link:focus-visible{background:var(--surface);outline:2px solid var(--accent);outline-offset:2px}
+.handoff-line{font-size:16px;color:var(--text)}
+.handoff-flow{display:grid;grid-template-columns:minmax(0,1.35fr) auto auto auto minmax(0,1fr);gap:12px;align-items:center}
+.handoff-flow .card{align-self:stretch}
+.handoff-worker{display:grid;place-items:center;background:var(--ext-bg);border-color:var(--ext);font-size:19px}
+.handoff-arrow{font-size:22px;color:var(--text);text-align:center}
+.vercel-path{display:grid;grid-template-columns:minmax(220px,1fr) minmax(0,2.25fr);gap:18px;align-items:center}
+.vercel-track{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.vercel-step{flex:1;text-align:center;padding:7px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);font-weight:650;white-space:nowrap}
+.vercel-shared{padding:8px 12px;border-radius:8px;background:var(--ext-bg);justify-content:space-around}
+.vercel-shared p{margin:0}
+.vercel-agent{flex:1;min-width:0}
+.vercel-agent-flow{display:block;width:100%;max-height:77px}
+.rule-metric{font-size:clamp(22px,2.65vw,34px)!important;line-height:1.2}
+.fork-graph,.a2a-diagram{max-width:1050px;margin-left:auto;margin-right:auto}
+@media (max-width:800px){
+  .handoff-flow,.vercel-path{grid-template-columns:minmax(0,1fr);gap:8px}
+  .handoff-flow>.handoff-arrow{transform:rotate(90deg)}
+}
+@media (max-width:480px){.vercel-track{flex-wrap:wrap}.vercel-step{white-space:normal}}
+.case-graph{display:block;width:100%;height:auto;margin:10px 0 0;overflow:visible}
+.case-node rect{fill:var(--surface);stroke:var(--muted);stroke-width:1.4}
+.case-node.model rect{fill:var(--ext-bg);stroke:var(--ext)}
+.case-node.data rect{fill:var(--info-bg);stroke:var(--info)}
+.case-node.gate rect{fill:var(--good-bg);stroke:var(--good)}
+.case-node text{text-anchor:middle;fill:var(--text)}
+.case-node-title{font-size:18px;font-weight:700}
+.case-node-sub{font-size:14px}
+.case-edge{fill:none;stroke:var(--muted);stroke-width:2}
+.case-edge.tool{stroke:var(--info);stroke-dasharray:6 4}
+.case-edge.loop{stroke:var(--accent);stroke-width:2.6}
+.case-tip{fill:var(--muted)}
+.case-tip.tool,.case-edge-label.tool{fill:var(--info)}
+.case-tip.loop,.case-edge-label.loop{fill:var(--accent)}
+.case-edge-label{fill:var(--text);font-size:15px;font-weight:650;text-anchor:middle}
+.case-area{fill:var(--surface-2);stroke:var(--muted);stroke-dasharray:5 4}
+.case-area-label{fill:var(--text);font-weight:700;font-size:15px}
+.case-legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin:2px 0 12px;font-size:14px}
+.case-legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;border:1px solid var(--muted);background:var(--surface);margin-right:5px}
+.case-legend .model::before{background:var(--ext-bg);border-color:var(--ext)}
+.case-legend .data::before{background:var(--info-bg);border-color:var(--info)}
+.case-legend .gate::before{background:var(--good-bg);border-color:var(--good)}
+.case-legend .loop::before{height:3px;margin-bottom:3px;background:var(--accent);border:0}
+.case-links .appx-link{padding:5px 12px}
+.case-menu{list-style:none;margin:0;padding:0;display:grid;gap:10px;max-width:700px}
+.case-menu li{display:grid;grid-template-columns:110px minmax(0,1fr);align-items:center;gap:12px}
+.case-menu li b{font-size:17px}
+.case-menu .appx-link{width:fit-content;font-size:17px;padding:6px 12px}
+@media (max-width:540px){.case-menu li{grid-template-columns:minmax(0,1fr);gap:4px}}
+.census .v{font-size:26px}
+@media (max-height:820px) and (min-width:861px){
+  h2{font-size:clamp(21px,2.3vw,27px);margin-bottom:9px}
+  svg.nm.mini{max-height:11vh}
+  .census .v{font-size:22px}
+  .cols3 .card p{font-size:14px}
+  .divider .inpart.toc div{font-size:15px}
+}
+@media (max-width:860px){.divider .inpart.toc{grid-template-columns:minmax(0,1fr)}}
+@media print{
+  body{overflow:visible}
+  .top,.bottom,.progress{display:none!important}
+  .deck{position:static}
+  .slide{position:relative;display:block!important;page-break-after:always;height:auto}
+}
+.bar{display:grid;grid-template-columns:52px 1fr 64px;align-items:center;gap:8px;margin:7px 0;font-size:clamp(13px,1.3vw,16px)}
+.bar i{display:block;height:14px;border-radius:7px;background:var(--muted);opacity:.6}
+.bar.g i{background:var(--accent);opacity:1}
+.bar b{text-align:right;font-variant-numeric:tabular-nums}
+.bar.w{grid-template-columns:84px 1fr 96px}
+.scene{font-size:clamp(13px,1.3vw,16px);line-height:1.4}
+.scene p{margin:0 0 6px}
+.scene .obj{color:var(--bad)}
+.scene .ok{color:var(--good)}
+#s9 .limit-value{font-size:clamp(20px,2.2vw,29px);line-height:1.2;margin:9px 0}
+</style>
+</head>
+<body>
+<div class="progress" id="progress"></div>
+<header class="top">
+  <nav class="tracker" id="tracker" aria-label="Lecture parts"></nav>
+  <div class="controls">
+    <!-- Shown only when the deck has appendix slides (data-main="false"); the script hides it otherwise. -->
+    <button class="btn" id="appxBtn" title="Reference slides outside the lecture route">Appendix</button>
+    <button class="btn" id="themeBtn" title="Light / dark theme">Theme<kbd>T</kbd></button>
+  </div>
+</header>
+
+<main class="deck" id="deck">
+<!-- ============ OPENING ============ -->
+
+<section class="slide title-slide" data-part="0" data-key="s1" id="s1" data-title="From one agent to a system: patterns, roles, coordination">
+  <div class="stage">
+    <p class="eyebrow">AIDev L2 · Module 4 · Orchestration and multi-agent systems</p>
+    <h1>From one agent to a system:<br>patterns, roles, coordination</h1>
+    <p class="lead">One ticket runs through the lecture: <b>“My card was charged twice for this month's Team plan: two identical payments on the same day. Please refund the second payment to my card.”</b> We build on the M3 Operator by adding classification, fact-checking and routing. The M1–M2 n8n chain is our baseline.</p>
+    <div class="ideas">
+      <div><b>Choose</b>First ask whether the ticket needs an agent at all; climb a step only when it wins on the same requests.</div>
+      <div><b>Split</b>Give independent tasks to separate workers and assign one owner to each shared artifact.</div>
+      <div><b>Coordinate</b>Define which moves are allowed and when to stop. Record the chosen route and reason in the state.</div>
+    </div>
+  </div>
+</section>
+<section class="slide" data-part="0" data-key="s2" id="s2" data-title="M4 adds coordination while keeping the approval step">
+  <div class="stage">
+    <p class="eyebrow">Where we are<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>M4 adds coordination while keeping the approval step</h2>
+    <div class="explain"><div><b>Stays from M3</b>the StateGraph, the checkpointer, the approval pause before <code>update_ticket</code></div><div><b>New in M4</b>a router or supervisor chooses the next step. For a refund request, the graph prepares an escalation for human approval.</div><div><b>Implementing a role</b>a function, a single model call, a subgraph or an autonomous agent</div></div>
+    <svg class="nm gw" viewBox="0 0 1000 250" role="img" aria-label="Left: in M3 one Operator agent loops and pauses before writing the ticket. Right: in M4 a Supervisor sends work to a Classifier, the Operator and a Fact-checker, and every result comes back to it before the pause and the write.">
+      <text class="lbl2" x="20" y="22">M3 · one agent</text>
+      <rect class="nd" x="20" y="105" width="90" height="40" rx="8"/><text class="sm" x="65" y="130" text-anchor="middle">ticket</text>
+      <line class="ln" x1="110" y1="125" x2="150" y2="125"/>
+      <rect class="hub" x="150" y="95" width="130" height="60" rx="10"/><text x="215" y="122" text-anchor="middle">Operator</text><text class="tiny" x="215" y="142" text-anchor="middle">loop + tools</text>
+      <line class="ln" x1="280" y1="125" x2="320" y2="125"/>
+      <rect class="nd" x="320" y="105" width="90" height="40" rx="8"/><text class="sm" x="365" y="130" text-anchor="middle">pause</text>
+      <line class="ln" x1="365" y1="145" x2="365" y2="185"/>
+      <rect class="nd" x="300" y="185" width="130" height="36" rx="8"/><text class="sm" x="365" y="208" text-anchor="middle">update_ticket</text>
+      <line class="ln dash" x1="470" y1="20" x2="470" y2="235"/>
+      <text class="lbl2" x="500" y="22">M4 · a system of roles</text>
+      <rect class="hub" x="640" y="95" width="140" height="60" rx="10"/><text x="710" y="122" text-anchor="middle">Supervisor</text><text class="tiny" x="710" y="142" text-anchor="middle">routes, holds the dialogue</text>
+      <rect class="nd" x="500" y="40" width="120" height="38" rx="8"/><text class="sm" x="560" y="64" text-anchor="middle">Classifier</text>
+      <rect class="nd" x="500" y="172" width="120" height="38" rx="8"/><text class="sm" x="560" y="196" text-anchor="middle">Operator</text>
+      <rect class="nd" x="840" y="40" width="130" height="38" rx="8"/><text class="sm" x="905" y="64" text-anchor="middle">Fact-checker</text>
+      <rect class="nd" x="840" y="172" width="130" height="38" rx="8"/><text class="sm" x="905" y="196" text-anchor="middle">pause → write</text>
+      <line class="ln" x1="620" y1="66" x2="650" y2="100"/><line class="ln" x1="620" y1="186" x2="650" y2="150"/>
+      <line class="ln" x1="840" y1="66" x2="770" y2="100"/><line class="ln" x1="840" y1="186" x2="770" y2="150"/>
+    </svg>
+  </div>
+</section>
+<section class="slide" data-part="0" data-key="s3" id="s3" data-title="Five questions this lecture answers about one ticket">
+  <div class="stage">
+    <p class="eyebrow">Agenda</p>
+    <h2>Five questions this lecture answers about one ticket</h2>
+    <div class="agenda">
+      <button data-goto="1"><span class="n">1</span><span><span class="t">Does this ticket need an agent?</span><span class="d">The ladder from one prompt to many agents, four axes, loops with limits.</span></span></button>
+      <button data-goto="2"><span class="n">2</span><span><span class="t">Where to split the work, and what each agent sees</span><span class="d">The price of an agent, read against write, topologies, the contract, the context handoff.</span></span></button>
+      <button data-goto="3"><span class="n">3</span><span><span class="t">Who decides the next step?</span><span class="d">Shared state, three routers, three supervisor wirings, a fan-out, a subgraph. Demo 1: three routers and a fan-out.</span></span></button>
+      <button data-goto="4"><span class="n">4</span><span><span class="t">How does the system survive a failure?</span><span class="d">Where multi-agent systems fail, the loop exit, resume, the layer around the graph.</span></span></button>
+      <button data-goto="5"><span class="n">5</span><span><span class="t">How do you show what your graph did?</span><span class="d">Homework 4, two support-graph runs, and the evidence to submit.</span></span></button>
+    </div>
+    <p class="muted" style="margin-top:14px">After the lecture: you can choose an architecture for your project and defend it with numbers from your own runs.</p>
+  </div>
+</section>
+<section class="slide divider" data-part="1" data-label="Choose" data-key="s4" id="s4" data-title="Does this ticket need an agent?">
+  <div class="stage">
+    <div class="num">01</div>
+    <h1>Does this ticket need an agent?</h1>
+    <div class="inpart">
+      <div>The ladder<small>from one prompt to many agents, and what each step adds</small></div>
+      <div>Four axes<small>complexity, predictability, cost, latency, measured on our desk</small></div>
+      <div>Loops with limits<small>where autonomy lives and how a loop stops</small></div>
+    </div>
+  </div>
+</section>
+<section class="slide" data-part="1" data-key="s5" id="s5" data-title="Climb from a prompt to autonomy one step at a time, only when it pays">
+  <div class="stage">
+    <p class="eyebrow">Part 1 · The ladder<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>Climb from a prompt to autonomy one step at a time, only when it pays</h2>
+    <div class="explain"><div><b>Problem</b>a supervisor and five agents add overhead when a chain already solves the task</div><div><b>Fix</b>start with the simplest design that works; add autonomy only when it helps on the same requests</div><div><b>Result</b>every step up is a measured choice, with its price in calls and seconds</div></div>
+    <table class="compact">
+      <tr><th>Step</th><th>Who picks the next step</th><th>On the support desk</th><th>What it adds</th></tr>
+      <tr><td><b>1 · One prompt</b></td><td>nobody</td><td>“is this a refund request?”</td><td>—</td></tr>
+      <tr><td><b>2 · Chain</b></td><td>code, fixed order</td><td>Classifier → Operator: the n8n chain used 5 calls on this ticket</td><td>a call per stage</td></tr>
+      <tr class="hl"><td><b>3 · Router</b></td><td>code or a small model, by input type</td><td>category refund → a human: one classifier call</td><td>a branch to test</td></tr>
+      <tr><td><b>4 · Agent</b></td><td>the model, at run time</td><td>the Operator chooses searches in a capped node; code can still choose the next node</td><td>an unknown number of calls</td></tr>
+      <tr><td><b>5 · Several agents</b></td><td>models can hand work to each other</td><td>Supervisor graph: 7 calls to reach the same escalation</td><td>a context per agent, coordination calls</td></tr>
+    </table>
+  </div>
+</section>
+<section class="slide" data-part="1" data-key="s6" id="s6" data-title="Compare complexity, predictability, cost and latency on the same ticket">
+  <div class="stage">
+    <p class="eyebrow">Part 1 · Four axes<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>Compare complexity, predictability, cost and latency on the same ticket</h2>
+    <div class="explain two"><div><b>Question</b>what changes if we send the double charge straight to a human?</div><div><b>Baseline</b>use the refund category and priority to choose the route</div></div>
+    <table class="compact">
+      <tr><th>Axis</th><th>What to compare on ticket 302</th></tr>
+      <tr><td><b>Complexity</b></td><td>one branch to test, or a supervisor plus delegation prompts and legal moves</td></tr>
+      <tr><td><b>Predictability</b></td><td>known refund category → human; test what happens if the category is uncertain</td></tr>
+      <tr><td><b>Cost</b></td><td>count every model call and its tokens, including classification and coordination</td></tr>
+      <tr><td><b>Latency</b></td><td>time the whole path to escalation under the same conditions</td></tr>
+    </table>
+  </div>
+</section>
+<section class="slide" data-part="1" data-key="s7" id="s7" data-title="n8n was faster, while the graph scored higher on two of five tickets">
+  <div class="stage">
+    <p class="eyebrow">Part 1 · Worked example · Four axes<span class="layer l-concept">Measured · two implementations</span></p>
+    <h2>n8n was faster, while the graph scored higher on two of five tickets</h2>
+    <div class="explain two"><div><b>Setup</b>Same five tickets, model and knowledge base. Different prompts. One run per ticket per version.</div><div><b>What this measures</b>Two implementations as built. The author scored both using the same rubric.</div></div>
+    <table class="compact">
+      <thead><tr><th scope="col">Average per ticket</th><th scope="col">n8n chain</th><th scope="col">Graph with supervisor</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Model calls</th><td><strong>6.4</strong></td><td>14.6</td></tr>
+        <tr><th scope="row">Time</th><td><strong>7.1 s</strong></td><td>13.4 s</td></tr>
+        <tr><th scope="row">Model cost</th><td>$0.0034</td><td>$0.0036</td></tr>
+        <tr><th scope="row">Author rating (out of 5)</th><td>3.4</td><td><strong>4.4</strong></td></tr>
+      </tbody>
+    </table>
+    <div class="so"><b>In practice</b> Both scored 5/5 on the duplicate charge and routed it to a human. On a ticket with two false premises, the graph corrected both, while n8n escalated it.</div>
+  </div>
+</section>
+<section class="slide" data-part="1" data-key="s9" id="s9" data-title="The fact-checker mistook an order limit for an export limit">
+  <div class="stage">
+    <p class="eyebrow">Part 1 · Loops with limits<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>The fact-checker mistook an order limit for an export limit</h2>
+    <p class="lead"><b>Ticket 403.</b> Can the Team plan export 50,000 rows?</p>
+    <div class="cols">
+      <div class="card good">
+        <h3>Export limit · first draft</h3>
+        <p class="limit-value"><strong>100,000 rows per export</strong></p>
+        <p>50,000 fits. The Operator correctly recommends Team.</p>
+      </div>
+      <div class="card bad">
+        <h3>Order limit · fact-check objection</h3>
+        <p class="limit-value"><strong>20,000 tracked orders per month</strong></p>
+        <p>The Fact-checker treats this monthly order quota as the export limit.</p>
+      </div>
+    </div>
+    <div class="flow" style="margin-top:16px">
+      <span class="box">Fact-checker returns <code>revise</code></span><span class="arr">→</span>
+      <span class="box">Operator switches to Business</span><span class="arr">→</span>
+      <span class="box">Fact-checker returns <code>accept</code></span>
+    </div>
+    <div class="so"><b>In practice</b>Before requesting a revision, check that the source covers the same operation, unit and time window.</div>
+  </div>
+</section>
+<section class="slide divider" data-part="2" data-label="Split" data-key="s10" id="s10" data-title="Where to split the work, and what each agent sees">
+  <div class="stage">
+    <div class="num">02</div>
+    <h1>Where to split the work, and what each agent sees</h1>
+    <div class="inpart">
+      <div>The price of an agent<small>calls, context, points of failure; four questions before adding one</small></div>
+      <div>Read against write<small>parallel research and ownership of shared edits</small></div>
+      <div>Topologies and contracts<small>who picks the next hop, what each worker is told</small></div>
+      <div>The context handoff<small>what each agent receives and what it returns</small></div>
+    </div>
+    <p class="lead" style="margin-top:22px">Why a second agent, if the first can search and write?</p>
+  </div>
+</section>
+<section class="slide" data-part="2" data-key="s11" id="s11" data-title="Each extra agent adds calls, context re-reads and a point of failure">
+  <div class="stage">
+    <p class="eyebrow">Part 2 · The price of an agent<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>Each extra agent adds calls, context re-reads and a point of failure</h2>
+    <div class="explain"><div><b>Problem</b>agents get added because the roles look like a team, not because the work splits</div><div><b>Fix</b>four questions before adding one: a heuristic, not a law</div><div><b>Result</b>an agent that earns its calls, or a node that stays a plain function</div></div>
+    <ol class="steps">
+      <li>Are the subtasks independent?</li>
+      <li>Would separate contexts help each worker focus?</li>
+      <li>Does the quality gain pay for the extra calls?</li>
+      <li>Can each artifact keep one owner?</li>
+    </ol>
+    <p class="watch"><span><b>On the desk</b>the Classifier can be a function with one model call. A separate Fact-checker earns its place when it catches errors the Operator misses</span></p>
+  </div>
+</section>
+<section class="slide" data-part="2" data-key="s12" id="s12" data-title="Parallelize independent reads and assign one owner per shared artifact">
+  <div class="stage">
+    <p class="eyebrow">Part 2 · Read against write<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>Parallelize independent reads and assign one owner per shared artifact</h2>
+    <div class="explain"><div><b>Problem</b>independent research and joint editing have different coordination needs</div><div><b>Fix</b>split by the kind of work: parallel reads, one writer per shared result; independent edits can still run in parallel</div><div><b>Result</b>Anthropic's case is research (reads); Cognition's is building one artifact (writes)</div></div>
+    <div class="cols">
+      <div class="card good"><h3>Anthropic · Research, Jun 2025</h3>
+        <p>A lead agent plans; sub-agents search in parallel, each in its own context, and return condensed findings.</p>
+        <p>The multi-agent system “outperformed single-agent Claude Opus 4 by 90.2% on our internal research eval”: their own research tasks, with about 15 times the tokens of a chat.</p></div>
+      <div class="card bad"><h3>Cognition · “Don't Build Multi-Agents”, Jun 2025</h3>
+        <p>Sub-agents that build parts of one artifact make conflicting implicit decisions.</p>
+        <p>“Actions carry implicit decisions, and conflicting decisions carry bad results.”</p></div>
+    </div>
+    <div class="flow" style="margin-top:14px">
+      <span class="muted">On the desk, who owns each result?</span>
+      <span class="box">Classifier<small>classification</small></span>
+      <span class="box">Operator<small>draft</small></span>
+      <span class="box">Fact-checker<small>objections</small></span>
+      <span class="box hl">submit<small>the ticket, once</small></span>
+    </div>
+  </div>
+</section>
+<section class="slide" data-part="2" data-key="s13" id="s13" data-title="Four topologies differ in who chooses the next hop">
+  <div class="stage">
+    <p class="eyebrow">Part 2 · Topologies<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>Four topologies differ in who chooses the next hop</h2>
+    <div class="explain"><div><b>Problem</b>these four structures assign routing decisions to different roles</div><div><b>Fix</b>pick by who decides the next hop and how you will debug it</div><div><b>Result</b>you know where to look when a handoff fails</div></div>
+    <div class="cols4">
+      <div class="card"><h3>Supervisor</h3>
+        <svg class="nm mini" viewBox="0 0 200 110" role="img" aria-label="One coordinator in the middle connected to three workers."><rect class="hub" x="70" y="8" width="60" height="28" rx="7"/><rect class="nd" x="8" y="76" width="50" height="26" rx="6"/><rect class="nd" x="75" y="76" width="50" height="26" rx="6"/><rect class="nd" x="142" y="76" width="50" height="26" rx="6"/><line class="ln" x1="100" y1="36" x2="33" y2="76"/><line class="ln" x1="100" y1="36" x2="100" y2="76"/><line class="ln" x1="100" y1="36" x2="167" y2="76"/></svg>
+        <p>One coordinator picks every hop. The route is readable in one place; the coordinator is the bottleneck.</p></div>
+      <div class="card"><h3>Hierarchy</h3>
+        <svg class="nm mini" viewBox="0 0 200 110" role="img" aria-label="A top coordinator with two team leads, each with two workers."><rect class="hub" x="75" y="4" width="50" height="22" rx="6"/><rect class="hub" x="25" y="44" width="50" height="22" rx="6"/><rect class="hub" x="125" y="44" width="50" height="22" rx="6"/><rect class="nd" x="4" y="84" width="40" height="20" rx="5"/><rect class="nd" x="56" y="84" width="40" height="20" rx="5"/><rect class="nd" x="104" y="84" width="40" height="20" rx="5"/><rect class="nd" x="156" y="84" width="40" height="20" rx="5"/><line class="ln" x1="100" y1="26" x2="50" y2="44"/><line class="ln" x1="100" y1="26" x2="150" y2="44"/><line class="ln" x1="50" y1="66" x2="24" y2="84"/><line class="ln" x1="50" y1="66" x2="76" y2="84"/><line class="ln" x1="150" y1="66" x2="124" y2="84"/><line class="ln" x1="150" y1="66" x2="176" y2="84"/></svg>
+        <p>Supervisors of supervisors. Scales the team; every level adds a layer of summaries and calls.</p></div>
+      <div class="card"><h3>Swarm</h3>
+        <svg class="nm mini" viewBox="0 0 200 110" role="img" aria-label="Three agents in a row, each handing the conversation to the next."><rect class="nd" x="8" y="40" width="50" height="28" rx="6"/><rect class="nd" x="75" y="40" width="50" height="28" rx="6"/><rect class="nd" x="142" y="40" width="50" height="28" rx="6"/><line class="ln dash" x1="58" y1="54" x2="75" y2="54"/><line class="ln dash" x1="125" y1="54" x2="142" y2="54"/><text class="tiny" x="100" y="96" text-anchor="middle">handoff</text></svg>
+        <p>Agents hand the conversation to each other; the active one answers. No centre, so the route is a trace of handoffs.</p></div>
+      <div class="card"><h3>Network</h3>
+        <svg class="nm mini" viewBox="0 0 200 110" role="img" aria-label="Four agents, each connected to every other."><rect class="nd" x="20" y="10" width="50" height="26" rx="6"/><rect class="nd" x="130" y="10" width="50" height="26" rx="6"/><rect class="nd" x="20" y="74" width="50" height="26" rx="6"/><rect class="nd" x="130" y="74" width="50" height="26" rx="6"/><line class="ln" x1="70" y1="23" x2="130" y2="23"/><line class="ln" x1="70" y1="87" x2="130" y2="87"/><line class="ln" x1="45" y1="36" x2="45" y2="74"/><line class="ln" x1="155" y1="36" x2="155" y2="74"/><line class="ln" x1="70" y1="36" x2="130" y2="74"/><line class="ln" x1="130" y1="36" x2="70" y2="74"/></svg>
+        <p>Anyone calls anyone. The most flexible and the least predictable; rarely worth it in a product.</p></div>
+    </div>
+    <div class="more"><a class="appx-link" href="#a1">Appendix: swarm and network in detail</a></div>
+  </div>
+</section>
+<section class="slide" data-part="2" data-key="s14" id="s14" data-title="A delegation contract has four parts: goal, format, allowed tools, boundaries">
+  <div class="stage">
+    <p class="eyebrow">Part 2 · Delegation contract<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>A delegation contract has four parts: goal, format, allowed tools, boundaries</h2>
+    <div class="explain"><div><b>Problem</b>role prompts moved from n8n word for word: workers duplicate each other and leave gaps</div><div><b>Fix</b>define the goal, output, tools and boundaries; set the call budget in code</div><div><b>Result</b>the supervisor merges distinct results instead of repeats</div></div>
+    <div class="cols">
+      <div class="card bad"><h3>Before · moved as is</h3>
+        <p>“You are a helpful assistant. Check the answer below for mistakes and improve it.”</p>
+        <p class="muted">No goal, no output format, no tool list. “Improve it” makes the checker a second writer of the draft.</p></div>
+      <div class="card good"><h3>After · the Fact-checker, condensed</h3>
+<pre class="code sm"><b>GOAL</b>    Decide whether every claim in the draft
+        is supported by the knowledge base.
+<b>FORMAT</b>  JSON: verdict accept | revise,
+        objections [{id, claim, problem, quote}]
+<b>TOOLS</b>   search_knowledge_base only
+<b>BOUNDS</b>  Do not rewrite the draft. Do not judge tone.
+        No objections is a valid answer.
+<b>BUDGET</b>  at most 5 claims, one search per claim</pre></div>
+    </div>
+    <div class="so"><b>In practice</b>Rewrite every role prompt under these headings by hand, before the first run of the graph.</div>
+  </div>
+</section>
+<section class="slide" data-part="2" data-key="s34" id="s34" data-title="Give the worker the task and the original context">
+  <div class="stage">
+    <p class="eyebrow">Part 2 · Context handoff<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>Give the worker the task and the original context</h2>
+    <p class="lead">“Customer wants a refund” leaves out what happened to the payment.</p>
+    <div class="handoff-flow">
+      <div class="card">
+        <h3>What the Operator receives</h3>
+        <p><b>Brief</b> · Decide whether to answer or escalate.</p>
+        <p><code>ticket</code> · Two identical payments on the same day.</p>
+        <p><code>classification</code> · Refund, high priority.</p>
+      </div>
+      <span class="handoff-arrow" aria-hidden="true">→</span>
+      <div class="card handoff-worker"><b>Operator</b></div>
+      <span class="handoff-arrow" aria-hidden="true">→</span>
+      <div class="card">
+        <h3>What the Operator returns</h3>
+        <p><b>Supervisor</b> receives a short status summary.</p>
+        <p><code>draft</code> holds the full proposed escalation.</p>
+      </div>
+    </div>
+    <div class="so"><b>In practice</b>Pass the fields the worker needs. Store the full result where the next step can read it.</div>
+  </div>
+</section>
+<section class="slide" data-part="2" data-key="s40" id="s40" data-title="Vercel kept the analysis history in one agent">
+  <div class="stage">
+    <p class="eyebrow">Part 2 · Vercel case<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>Vercel kept the analysis history in one agent</h2>
+    <p class="lead">Vercel’s data agent answers internal questions using Snowflake.</p>
+    <div class="vercel-path card">
+      <div class="vercel-row-copy"><h3>Before · separate agents</h3><p>Each handoff passes a short summary and snippet.</p></div>
+      <div class="vercel-track" aria-label="Separate agents plan the query, run it and report the answer.">
+        <span class="vercel-step">Interpret</span><span class="handoff-arrow" aria-hidden="true">→</span>
+        <span class="vercel-step">Plan query</span><span class="handoff-arrow" aria-hidden="true">→</span>
+        <span class="vercel-step">Run SQL</span><span class="handoff-arrow" aria-hidden="true">→</span>
+        <span class="vercel-step">Report</span>
+      </div>
+    </div>
+    <div class="vercel-path card accent" style="margin-top:12px">
+      <div class="vercel-row-copy"><h3>After · one agent</h3><p>The same history follows the work.</p></div>
+      <div class="vercel-track vercel-shared" aria-label="One agent plans, runs and reports with the same history and file access.">
+        <div class="vercel-agent"><b>One analysis history</b>
+          <svg class="vercel-agent-flow" viewBox="0 0 375 75" role="img" aria-label="Explore joins, run SQL, report. A join error sends the agent back to explore the schema.">
+            <defs><marker id="d0-return" class="case-tip loop" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" refX="8" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z"/></marker></defs>
+            <text class="case-edge-label" x="58" y="23">Explore joins</text>
+            <text class="case-edge-label" x="124" y="23">→</text>
+            <text class="case-edge-label" x="185" y="23">Run SQL</text>
+            <text class="case-edge-label" x="245" y="23">→</text>
+            <text class="case-edge-label" x="310" y="23">Report</text>
+            <path class="case-edge loop" d="M185 30 V43 H58 V30" marker-end="url(#d0-return)"/>
+            <text class="case-edge-label loop" x="126" y="65">Join error · revisit schema</text>
+          </svg>
+        </div>
+        <span class="handoff-arrow" aria-hidden="true">↔</span>
+        <div><b>Later · file access</b><p>Schemas · docs · saved work</p></div>
+      </div>
+    </div>
+    <div class="so"><b>In practice</b>Keep dependent steps together when they need the same discoveries and decisions.</div>
+    <p class="src"><a href="https://ai.engineer/talks/9dYcwOkpCE8-we-solved-agent-building">Andrew Qu · Vercel</a></p>
+  </div>
+</section>
+<section class="slide" data-part="2" data-key="s15" id="s15" data-title="How the support graph reaches agents and tools">
+  <div class="stage">
+    <p class="eyebrow">Part 2 · Shared state or messages<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>How the support graph reaches agents and tools</h2>
+    <p class="lead">The roles inside one graph share state. External systems are reached through an interface.</p>
+    <svg class="nm gw" viewBox="0 0 1000 210" role="img" aria-label="Inside the support desk graph the agents share one state. Across the boundary, the desk talks to the Billing team's refund agent over A2A and to the ticket database tools over MCP.">
+      <rect class="zone" x="10" y="15" width="470" height="180" rx="14"/>
+      <text class="lbl2" x="245" y="40" text-anchor="middle">Support desk graph · your team</text>
+      <rect class="hub" x="170" y="75" width="150" height="44" rx="10"/><text x="245" y="102" text-anchor="middle">shared state</text>
+      <rect class="nd" x="30" y="145" width="120" height="34" rx="8"/><text class="sm" x="90" y="167" text-anchor="middle">Classifier</text>
+      <rect class="nd" x="185" y="145" width="120" height="34" rx="8"/><text class="sm" x="245" y="167" text-anchor="middle">Operator</text>
+      <rect class="nd" x="340" y="145" width="125" height="34" rx="8"/><text class="sm" x="402" y="167" text-anchor="middle">Fact-checker</text>
+      <line class="ln" x1="90" y1="145" x2="200" y2="119"/><line class="ln" x1="245" y1="145" x2="245" y2="119"/><line class="ln" x1="402" y1="145" x2="290" y2="119"/>
+      <line class="ln" x1="480" y1="70" x2="680" y2="70"/><text class="sm acc" x="580" y="60" text-anchor="middle">A2A · delegate work</text>
+      <rect class="nd" x="680" y="45" width="300" height="50" rx="10"/><text class="sm" x="830" y="67" text-anchor="middle">Billing team's refund agent</text><text class="tiny" x="830" y="85" text-anchor="middle">example · separate system</text>
+      <line class="ln" x1="480" y1="155" x2="680" y2="155"/><text class="sm acc" x="580" y="145" text-anchor="middle">MCP · call tools</text>
+      <rect class="nd" x="680" y="130" width="300" height="50" rx="10"/><text class="sm" x="830" y="152" text-anchor="middle">ticket database tools</text><text class="tiny" x="830" y="170" text-anchor="middle">your MCP server from M1</text>
+    </svg>
+    <div class="explain two"><div><b>Agent2Agent (A2A)</b>Ask another agent to investigate a refund.</div><div><b>Model Context Protocol (MCP)</b>Call a tool such as <code>get_ticket</code>.</div></div>
+    <div class="more"><a class="appx-link" href="#a4">Appendix: follow an A2A task</a></div>
+  </div>
+</section>
+<section class="slide divider" data-part="3" data-label="Coordinate" data-key="s16" id="s16" data-title="Who decides the next step?">
+  <div class="stage">
+    <div class="num">03</div>
+    <h1>Who decides the next step?</h1>
+    <div class="inpart">
+      <div>Shared state<small>what the agents know about each other, written before the nodes</small></div>
+      <div>Three routers<small>a rule, a small classifier or a supervisor model</small></div>
+      <div>Wiring and fan-out<small>three ways to wire a supervisor, parallel workers with Send, a subgraph, and a case where the supervisor was too much</small></div>
+    </div>
+    <p class="lead" style="margin-top:22px">How do we keep the route observable without handing the control flow to a model? The stack stays LangGraph: the M3 graph grows from one agent node to several.</p>
+  </div>
+</section>
+<section class="slide" data-part="3" data-key="s17" id="s17" data-title="Decide who writes each field and how it updates">
+  <div class="stage">
+    <p class="eyebrow">Part 3 · Shared state<span class="layer l-graph">LangGraph</span></p>
+    <h2>Decide who writes each field and how it updates</h2>
+    <div class="cols">
+      <div class="card">
+        <h3><code>draft</code> · Current answer</h3>
+        <div class="flow"><span class="box">Operator writes</span><span class="arr">→</span><span class="box">Fact-checker reads</span></div>
+        <p>A revision replaces the current reply draft.</p>
+      </div>
+      <div class="card accent">
+        <h3><code>route</code> · Event history</h3>
+        <p>Supervisor adds “Chose Operator”.</p>
+        <p>Operator adds “Drafted reply”.</p>
+        <p><code>operator.add</code> joins the lists, keeping both events.</p>
+      </div>
+    </div>
+    <div class="so"><b>In practice</b>For each field, name its writer, its readers and how an update is applied.</div>
+  </div>
+</section>
+<section class="slide" data-part="3" data-key="s18" id="s18" data-title="A rule, a classifier or a supervisor can route the next step">
+  <div class="stage">
+    <p class="eyebrow">Part 3 · Three routers<span class="layer l-graph">LangGraph</span></p>
+    <h2>A rule, a classifier or a supervisor can route the next step</h2>
+    <div class="explain"><div><b>Problem</b>talks show supervisors, so teams reach for one first and a plain router looks like a lesser option</div><div><b>Fix</b>choose based on what the route depends on. The code examples are from Demo 1.</div><div><b>Result</b>use a state rule, classify the input or let a supervisor choose among allowed actions</div></div>
+    <div class="cols3">
+      <div class="card"><h3>A · Rule</h3>
+<pre class="code sm"><span class="k">def</span> after_check(s):
+    v = s[<span class="s">"review"</span>][<span class="s">"verdict"</span>]
+    <span class="k">if</span> v == <span class="s">"accept"</span>:
+        <span class="k">return</span> <span class="s">"submit"</span>
+    <span class="k">if</span> s[<span class="s">"revisions"</span>] &gt;= 2:
+        <span class="k">return</span> <span class="s">"human"</span>
+    <span class="k">return</span> <span class="s">"operator"</span>
+
+g.add_conditional_edges(
+    <span class="s">"factchecker"</span>, after_check)</pre>
+        <p><b>0 LLM calls.</b> Reads state; the demo submits directly.</p></div>
+      <div class="card"><h3>B · Small classifier</h3>
+<pre class="code sm"><span class="k">def</span> triage(s) -&gt; Command:
+    c = classify(s[<span class="s">"request"</span>])
+    refund = c[<span class="s">"category"</span>] == <span class="s">"refund"</span>
+    <span class="k">return</span> Command(
+      goto=<span class="s">"human"</span> <span class="k">if</span> refund
+           <span class="k">else</span> <span class="s">"operator"</span>,
+      update={<span class="s">"classification"</span>: c})</pre>
+        <p><b>1 small call.</b> Fits input categories known in advance.</p></div>
+      <div class="card"><h3>C · Supervisor model</h3>
+<pre class="code sm">sup = llm.bind_tools(TOOLS,
+        tool_choice=<span class="s">"required"</span>)
+<span class="k">def</span> supervisor(s):
+    m = sup.invoke([RULES, summary(s)])
+    <span class="k">if not</span> m.tool_calls:  <span class="c"># text only</span>
+        <span class="k">return</span> {<span class="s">"next"</span>: <span class="s">"human"</span>}
+    name = m.tool_calls[0][<span class="s">"name"</span>]
+    <span class="k">return</span> {<span class="s">"next"</span>: NODE[name]}</pre>
+        <p><b>1 call per turn.</b> Reads a fresh summary each turn.</p></div>
+    </div>
+    <p class="watch"><span><b>Command(goto=…)</b>returns a state update and the next node together</span><span><b>Conditional edge</b>reads state and names the next node</span></p>
+  </div>
+</section>
+<section class="slide" data-part="3" data-key="s35" id="s35" data-title="Three ways to delegate to a worker">
+  <div class="stage">
+    <p class="eyebrow">Part 3 · Supervisor wiring<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>Three ways to delegate to a worker</h2>
+    <p class="lead">Who actually starts the worker, and who handles the next turn?</p>
+    <div class="cols3">
+      <div class="card accent"><h3>Route to a node · our graph</h3><p>The tool name selects a separate graph node.</p></div>
+      <div class="card"><h3>Worker as a tool</h3><p>The tool function runs the worker and returns its result to the supervisor.</p></div>
+      <div class="card"><h3>Handoff</h3><p>The next agent takes over the conversation.</p></div>
+    </div>
+    <h3 style="margin-top:18px">One turn in the support graph</h3>
+    <div class="flow">
+      <span class="box"><code>ask_operator</code><small>call ID c7</small></span><span class="arr">→</span>
+      <span class="box">Check and route<small>the edge runs the Operator node</small></span><span class="arr">→</span>
+      <span class="box"><code>ToolMessage</code><small>short summary with the same ID c7</small></span>
+    </div>
+    <div class="more"><a class="appx-link" href="#a3">Appendix: build the supervisor</a><a class="appx-link" href="#a1">Appendix: swarm and network</a></div>
+  </div>
+</section>
+<section class="slide" data-part="3" data-key="s41" id="s41" data-title="When does routing need a supervisor?">
+  <div class="stage">
+    <p class="eyebrow">Part 3 · Routing by state<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>When does routing need a supervisor?</h2>
+    <svg class="case-graph" viewBox="0 0 1100 294" role="img" aria-label="When a classified ticket has no draft, a Python rule runs the Operator node. When a draft is disputed and another revision is allowed, the two possible moves are revision or escalation. The supervisor can use evidence to select one.">
+      <defs><marker id="s41-path" class="case-tip" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" refX="9" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z"/></marker></defs>
+      <text class="case-area-label" x="12" y="22">ONE ALLOWED MOVE</text>
+      <path class="case-edge" d="M277 69 H385" marker-end="url(#s41-path)"/>
+      <path class="case-edge" d="M604 69 H710" marker-end="url(#s41-path)"/>
+      <g class="case-node code"><rect x="12" y="36" width="265" height="66" rx="10"/><text class="case-node-title" x="144" y="64">Classified ticket</text><text class="case-node-sub" x="144" y="86">First draft missing</text></g>
+      <g class="case-node code"><rect x="385" y="36" width="219" height="66" rx="10"/><text class="case-node-title" x="494" y="64">Python rule</text><text class="case-node-sub" x="494" y="86">Reads state</text></g>
+      <g class="case-node gate"><rect x="710" y="36" width="376" height="66" rx="10"/><text class="case-node-title" x="898" y="76">Run the Operator</text></g>
+      <text class="case-area-label" x="12" y="142">TWO ALLOWED MOVES</text>
+      <path class="case-edge" d="M277 210 H385" marker-end="url(#s41-path)"/>
+      <path class="case-edge" d="M604 210 H657 V177 H710" marker-end="url(#s41-path)"/>
+      <path class="case-edge" d="M604 210 H657 V254 H710" marker-end="url(#s41-path)"/>
+      <g class="case-node code"><rect x="12" y="177" width="265" height="66" rx="10"/><text class="case-node-title" x="144" y="205">Disputed draft</text><text class="case-node-sub" x="144" y="227">Another revision is available</text></g>
+      <g class="case-node model"><rect x="385" y="177" width="219" height="66" rx="10"/><text class="case-node-title" x="494" y="205">Supervisor</text><text class="case-node-sub" x="494" y="227">Chooses using evidence</text></g>
+      <g class="case-node gate"><rect x="710" y="145" width="376" height="64" rx="10"/><text class="case-node-title" x="898" y="171">Revise with the Operator</text><text class="case-node-sub" x="898" y="193">A new source points to a specific fix</text></g>
+      <g class="case-node gate"><rect x="710" y="222" width="376" height="64" rx="10"/><text class="case-node-title" x="898" y="248">Escalate to a human</text><text class="case-node-sub" x="898" y="270">The objection persists without new evidence</text></g>
+    </svg>
+    <div class="so"><b>In practice</b>Code defines the allowed moves. Try a supervisor when choosing between them takes judgment.</div>
+  </div>
+</section>
+<section class="slide" data-part="3" data-key="s36" id="s36" data-title="Send starts the checks, the reducer merges their results">
+  <div class="stage">
+    <p class="eyebrow">Part 3 · Fan-out<span class="layer l-graph">LangGraph</span></p>
+    <h2>Send starts the checks, the reducer merges their results</h2>
+    <svg class="case-graph" viewBox="0 0 1100 243" role="img" aria-label="Extract prepares three claims. Send starts one verify task per claim. The three tasks write one list each to results. During the state update LangGraph concatenates the lists with operator.add. Decide reads the combined field on the next superstep.">
+      <defs><marker id="s36-path" class="case-tip" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" refX="9" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z"/></marker></defs>
+      <path class="case-edge" d="M178 108 H219 V34 H278" marker-end="url(#s36-path)"/><path class="case-edge" d="M219 108 H278" marker-end="url(#s36-path)"/><path class="case-edge" d="M219 108 V182 H278" marker-end="url(#s36-path)"/>
+      <path class="case-edge" d="M441 34 H511 V86 H577" marker-end="url(#s36-path)"/><path class="case-edge" d="M441 108 H577" marker-end="url(#s36-path)"/><path class="case-edge" d="M441 182 H511 V130 H577" marker-end="url(#s36-path)"/>
+      <path class="case-edge" d="M849 108 H915" marker-end="url(#s36-path)"/>
+      <g class="case-node code"><rect x="12" y="75" width="166" height="66" rx="10"/><text class="case-node-title" x="95" y="103">extract</text><text class="case-node-sub" x="95" y="126">Finds three claims</text></g>
+      <g class="case-node code"><rect x="278" y="6" width="163" height="56" rx="10"/><text class="case-node-title" x="359" y="30">verify 1</text><text class="case-node-sub" x="359" y="50">writes [r1]</text></g>
+      <g class="case-node code"><rect x="278" y="80" width="163" height="56" rx="10"/><text class="case-node-title" x="359" y="104">verify 2</text><text class="case-node-sub" x="359" y="124">writes [r2]</text></g>
+      <g class="case-node code"><rect x="278" y="154" width="163" height="56" rx="10"/><text class="case-node-title" x="359" y="178">verify 3</text><text class="case-node-sub" x="359" y="198">writes [r3]</text></g>
+      <g class="case-node gate"><rect x="577" y="66" width="272" height="84" rx="10"/><text class="case-node-title" x="713" y="96">Reducer on results</text><text class="case-node-sub" x="713" y="119">[r1] + [r2] + [r3] → [r1, r2, r3]</text><text class="case-node-sub" x="713" y="139">Runs during the state update</text></g>
+      <g class="case-node code"><rect x="915" y="75" width="172" height="66" rx="10"/><text class="case-node-title" x="1001" y="103">decide</text><text class="case-node-sub" x="1001" y="126">Reads the merged list</text></g>
+      <text class="case-edge-label" x="145" y="170">One Send per claim</text>
+      <text class="case-edge-label" x="365" y="231">Same superstep</text>
+      <text class="case-edge-label" x="1001" y="170">Next superstep</text>
+    </svg>
+    <div class="explain two"><div><b>Declare the merge rule</b><code>results: Annotated[list[dict], operator.add]</code></div><div><b>Without a reducer</b>Three writes to <code>results</code> in one superstep raise <code>InvalidUpdateError</code>.</div></div>
+  </div>
+</section>
+<section class="slide" data-part="3" data-key="s19" id="s19" data-title="Demo 1: three routers, the same paths, 0, 3 and 12 routing calls">
+  <div class="stage">
+    <p class="eyebrow"><span class="demo-tag">DEMO 1 · THREE ROUTERS</span><span class="layer l-graph">LangGraph</span></p>
+    <h2>Demo 1: three routers, the same paths, 0, 3 and 12 routing calls</h2>
+    <div class="prompt"><b>Run from any folder in this repository</b>
+<pre class="code sm"><code>(cd "$(git rev-parse --show-toplevel)/m4-ilya/demo" &amp;&amp; \
+  python3 present.py 01-three-routers/steps.txt)</code></pre></div>
+    <p>Press Enter to run the displayed step. Press <kbd>s</kbd> to skip it or <kbd>q</kbd> to quit.</p>
+    <div class="demo-grid">
+      <div class="card"><h3>Steps</h3>
+        <ol><li>Compare the rule, classifier and supervisor on the same three tickets.</li><li>Run three parallel checks with a reducer, then remove the reducer.</li></ol></div>
+      <div class="card"><h3>Watch for</h3>
+        <ul><li>The refund goes to a human in all three runs.</li><li>Routing calls total 0, 3 and 12.</li><li>Without the reducer, expect <code>InvalidUpdateError</code>.</li></ul></div>
+      <div class="card accent"><h3>What it proves</h3>
+        <p>On these three inputs the outcomes match. Zero counts routing calls with a supplied category. Compare routing accuracy on unseen tickets separately.</p><p class="muted">The fan-out run uses scripted checks. The support graph checks its draft claims sequentially.</p></div>
+    </div>
+    <div class="more"><button data-detail="d-demo1">Direct commands and expected routes</button></div>
+  </div>
+</section>
+<section class="slide" data-part="3" data-key="s21" id="s21" data-title="A subgraph gets its own state; a wrapper node translates in and out">
+  <div class="stage">
+    <p class="eyebrow">Part 3 · Subgraph<span class="layer l-graph">LangGraph</span></p>
+    <h2>A subgraph gets its own state; a wrapper node translates in and out</h2>
+    <div class="explain"><div><b>Problem</b>the Fact-checker's own steps (extract claims, verify each, decide) would clutter the parent state</div><div><b>Fix</b>a compiled subgraph with its own <code>CheckState</code>, called from a wrapper node</div><div><b>Result</b>the parent sees only <code>review</code> and <code>objections</code></div></div>
+    <svg class="nm gw" viewBox="0 0 1000 160" role="img" aria-label="Parent fields draft and objections go into a wrapper node, which translates them into the subgraph's own state; the subgraph runs extract, verify in a loop per claim, reconcile and decide; the wrapper translates the result back into review and objections.">
+      <rect class="nd" x="10" y="55" width="150" height="50" rx="8"/><text class="sm" x="85" y="76" text-anchor="middle">draft,</text><text class="sm" x="85" y="94" text-anchor="middle">objections</text>
+      <line class="ln" x1="160" y1="80" x2="200" y2="80"/>
+      <rect class="zone" x="200" y="10" width="600" height="140" rx="14"/>
+      <text class="lbl2" x="500" y="32" text-anchor="middle">wrapper node · Fact-checker · subgraph state CheckState</text>
+      <rect class="nd" x="220" y="60" width="110" height="40" rx="8"/><text class="sm" x="275" y="85" text-anchor="middle">extract</text>
+      <rect class="hub" x="355" y="60" width="130" height="40" rx="8"/><text class="sm" x="420" y="85" text-anchor="middle">verify ×claim</text>
+      <rect class="nd" x="510" y="60" width="120" height="40" rx="8"/><text class="sm" x="570" y="85" text-anchor="middle">reconcile</text>
+      <rect class="nd" x="655" y="60" width="120" height="40" rx="8"/><text class="sm" x="715" y="85" text-anchor="middle">decide</text>
+      <line class="ln" x1="330" y1="80" x2="355" y2="80"/><line class="ln" x1="485" y1="80" x2="510" y2="80"/><line class="ln" x1="630" y1="80" x2="655" y2="80"/>
+      <text class="tiny" x="420" y="125" text-anchor="middle">one search + one model call per claim, at most 5</text>
+      <line class="ln" x1="800" y1="80" x2="840" y2="80"/>
+      <rect class="nd" x="840" y="55" width="150" height="50" rx="8"/><text class="sm" x="915" y="76" text-anchor="middle">review,</text><text class="sm" x="915" y="94" text-anchor="middle">objections</text>
+    </svg>
+<pre class="code sm"><span class="k">def</span> factchecker(state: GraphState) -&gt; dict:          <span class="c"># the wrapper node</span>
+    out = check_graph.invoke({<span class="s">"answer"</span>: state[<span class="s">"draft"</span>][<span class="s">"answer"</span>],
+                              <span class="s">"prior_objections"</span>: open_objections(state[<span class="s">"objections"</span>])})
+    <span class="k">return</span> {<span class="s">"review"</span>: {<span class="s">"verdict"</span>: out[<span class="s">"verdict"</span>]},
+            <span class="s">"objections"</span>: to_objections(out[<span class="s">"failing"</span>])}</pre>
+    <p>The support graph checks claims in sequence. On resume after a crash inside this subgraph, the wrapper starts again.</p>
+  </div>
+</section>
+<section class="slide divider" data-part="4" data-label="Reliability" data-key="s23" id="s23" data-title="How does the system survive a failure?">
+  <div class="stage">
+    <div class="num">04</div>
+    <h1>How does the system survive a failure?</h1>
+    <div class="inpart">
+      <div>Where it fails<small>three places multi-agent systems break</small></div>
+      <div>The rework loop<small>how it ends, and where the reason is written</small></div>
+      <div>Resume<small>after a crash and after an approval pause</small></div>
+      <div>The layer around<small>queue, dedup, idempotency, timeouts, breaker</small></div>
+    </div>
+    <p class="lead" style="margin-top:22px">What happens when a run dies at the Fact-checker?</p>
+  </div>
+</section>
+<section class="slide" data-part="4" data-key="s37" id="s37" data-title="Where did the multi-agent run break?">
+  <div class="stage">
+    <p class="eyebrow">Part 4 · Failure diagnosis<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>Where did the multi-agent run break?</h2>
+    <div class="cols3">
+      <div class="card">
+        <h3>System design</h3>
+        <p><strong>The supervisor sent one draft for eight checks.</strong></p>
+        <p>Check whether state records which draft passed review.</p>
+      </div>
+      <div class="card">
+        <h3>Handoff</h3>
+        <p><strong>A refund summary leaves out the duplicate charge.</strong></p>
+        <p>Pass the ticket reference with the summary.</p>
+      </div>
+      <div class="card">
+        <h3>Verification</h3>
+        <p><strong>The checker used password-reset docs on an export ticket.</strong></p>
+        <p>Check whether the source supports the exact claim.</p>
+      </div>
+    </div>
+    <p class="src">Teaching examples mapped to <a href="https://arxiv.org/abs/2503.13657">Cemri et al. · Multi-Agent System Failure Taxonomy</a>.</p>
+  </div>
+</section>
+<section class="slide" data-part="4" data-key="a8" id="a8" data-title="Factory writes the validation contract before workers start">
+  <div class="stage">
+    <p class="eyebrow">Part 4 · Factory Missions<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>Factory writes the validation contract before workers start</h2>
+    <svg class="case-graph" viewBox="0 0 1100 236" role="img" aria-label="The orchestrator defines the acceptance checks, then workers implement the features. An independent validator tests the running application against the same contract. Failed checks return to the orchestrator as fix tasks.">
+      <defs>
+        <marker id="factory-run" class="case-tip" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" refX="9" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z"/></marker>
+        <marker id="factory-contract" class="case-tip tool" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" refX="9" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z"/></marker>
+        <marker id="factory-repeat" class="case-tip loop" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" refX="9" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z"/></marker>
+      </defs>
+      <path class="case-edge" d="M280 123 H420" marker-end="url(#factory-run)"/>
+      <path class="case-edge" d="M680 123 H820" marker-end="url(#factory-run)"/>
+      <path class="case-edge tool" d="M150 90 V45 H950 V90" marker-end="url(#factory-contract)"/>
+      <path class="case-edge loop" d="M950 156 V188 H150 V156" marker-end="url(#factory-repeat)"/>
+      <g class="case-node model"><rect x="20" y="90" width="260" height="66" rx="10"/><text class="case-node-title" x="150" y="118">Orchestrator</text><text class="case-node-sub" x="150" y="141">Defines what must work</text></g>
+      <g class="case-node model"><rect x="420" y="90" width="260" height="66" rx="10"/><text class="case-node-title" x="550" y="118">Workers</text><text class="case-node-sub" x="550" y="141">Implement the features</text></g>
+      <g class="case-node gate"><rect x="820" y="90" width="260" height="66" rx="10"/><text class="case-node-title" x="950" y="118">Independent validator</text><text class="case-node-sub" x="950" y="141">Tests the running application</text></g>
+      <text class="case-edge-label tool" x="550" y="34">Validation contract · the original checks</text>
+      <text class="case-edge-label loop" x="550" y="216">Failed checks → assign fixes and validate again</text>
+    </svg>
+    <div class="so"><b>In practice</b>Use the original acceptance checks when you test the implementation and retest fixes.</div>
+    <p class="src"><a href="https://factory.com/news/missions-architecture">Factory · How Missions Work</a></p>
+  </div>
+</section>
+<section class="slide" data-part="4" data-key="s39" id="s39" data-title="The trace shows where time went and what triggered escalation">
+  <div class="stage">
+    <p class="eyebrow">Part 4 · Reading a run<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>The trace shows where time went and what triggered escalation</h2>
+    <div class="explain"><div><b>Problem</b>the final state says “escalated”; it does not say which agent caused it or what it cost</div><div><b>Fix</b>one span per agent call, nested under the supervisor turn that asked for it, with seconds, tokens and the result</div><div><b>Cause on ticket 301</b>the checker retrieved a passage about password resets instead of exports</div></div>
+    <div class="cols wide-l">
+<pre class="code sm">run 301 · 27 LLM calls · 26.3 s · USD 0.0064 · escalated
+  turn 1  supervisor › classifier    technical, high
+  turn 2  supervisor › operator      draft 1, 1 search
+  turn 3  supervisor › factchecker   <span class="s">revise: 1 claim unsupported</span>
+  turn 4  supervisor › operator      draft 2, unchanged
+  turn 5  supervisor › factchecker   <span class="s">revise: 1 unsupported</span>
+  turn 6  supervisor › operator      draft 3
+  turn 7  supervisor › factchecker   <span class="s">revise: 1 contradicted</span>
+  guard   revision cap › escalation › approval › submit</pre>
+      <div class="card"><h3>Model calls and model-call time</h3>
+        <div class="bar w g"><span>checker</span><i style="width:100%"></i><b>11 · 11.9 s</b></div>
+        <div class="bar w"><span>operator</span><i style="width:55%"></i><b>7 · 6.5 s</b></div>
+        <div class="bar w"><span>supervisor</span><i style="width:44%"></i><b>7 · 5.2 s</b></div>
+        <div class="bar w"><span>classifier</span><i style="width:15%"></i><b>2 · 1.8 s</b></div>
+        <p class="muted" style="margin-top:8px">The checker took 45 % of the run time and returned <code>revise</code> three times: a task-verification failure.</p>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="slide" data-part="4" data-key="s24" id="s24" data-title="A rework loop accumulates objections, exits on its own condition, records why">
+  <div class="stage">
+    <p class="eyebrow">Part 4 · Rework loop<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>A rework loop accumulates objections, exits on its own condition, records why</h2>
+    <div class="explain"><div><b>Problem</b>a loop that ends on <code>recursion_limit</code> leaves no reason for the report</div><div><b>Fix</b>its own exits, checked in code before every turn, and a <code>stop</code> field</div><div><b>Result</b>the stop reason sits in every log; at the cap a guard writes an escalation, never the disputed answer</div></div>
+    <div class="cols">
+      <svg class="nm" viewBox="0 0 460 230" role="img" aria-label="The Operator sends a draft to the Fact-checker. The Fact-checker either accepts it, which leads to the pause and the write, or returns objections, which accumulate in the state and go back to the Operator. If the final check still disputes the draft after two revisions, a guard escalates the ticket to a human.">
+        <rect class="nd" x="10" y="40" width="130" height="44" rx="8"/><text class="sm" x="75" y="67" text-anchor="middle">Operator</text>
+        <rect class="nd" x="300" y="40" width="150" height="44" rx="8"/><text class="sm" x="375" y="67" text-anchor="middle">Fact-checker</text>
+        <line class="ln" x1="140" y1="55" x2="300" y2="55"/><text class="tiny" x="220" y="47" text-anchor="middle">draft rev N</text>
+        <line class="ln dash" x1="300" y1="72" x2="140" y2="72"/><text class="tiny acc" x="220" y="92" text-anchor="middle">revise + objections</text>
+        <rect class="hub" x="140" y="110" width="160" height="40" rx="8"/><text class="sm" x="220" y="135" text-anchor="middle">objections ledger</text>
+        <line class="ln" x1="375" y1="84" x2="375" y2="170"/>
+        <rect class="goodbox" x="300" y="170" width="150" height="40" rx="8"/><text class="tiny" x="375" y="186" text-anchor="middle">accepted draft</text><text class="tiny" x="375" y="201" text-anchor="middle">approval → write</text>
+        <line class="ln" x1="75" y1="84" x2="75" y2="170"/>
+        <rect class="badbox" x="10" y="170" width="170" height="40" rx="8"/><text class="tiny" x="95" y="186" text-anchor="middle">still disputed at cap</text><text class="tiny" x="95" y="201" text-anchor="middle">escalate to human</text>
+      </svg>
+<pre class="code sm"><span class="c"># After approval and a successful write:</span>
+stop = {<span class="s">"decision"</span>: <span class="s">"stored"</span>,
+        <span class="s">"reason"</span>: <span class="s">"verified and stored"</span>,
+        <span class="s">"by"</span>: <span class="s">"supervisor"</span>}
+
+<span class="c"># Still disputed after 2 revisions → escalate.</span>
+<span class="c"># Check the final draft before applying this cap.</span>
+MAX_TURNS = 12
+<span class="c"># LangGraph's emergency step cap:</span>
+<span class="c"># recursion_limit = 2 * MAX_TURNS + 6  # = 30</span></pre>
+    </div>
+    <p>Use the revision limit to exit normally. Set a separate <code>recursion_limit</code> as a backstop.</p>
+    <div class="more"><a class="appx-link" href="#s25">Appendix: crash and recovery journal</a></div>
+  </div>
+</section>
+<section class="slide" data-part="4" data-key="s27" id="s27" data-title="Reliability is a layer around the graph: queue, dedup, idempotency, timeouts, breaker">
+  <div class="stage">
+    <p class="eyebrow">Part 4 · The layer around the graph<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>Reliability is a layer around the graph: queue, dedup, idempotency, timeouts, breaker</h2>
+    <div class="explain"><div><b>Problem</b>the graph handles one run; production sends bursts, duplicates and a flaky ticket API</div><div><b>Fix</b>a separate mechanism for each failure, outside the agents</div><div><b>Result</b>the AI layer stays simple; the plumbing is ordinary backend work around it</div></div>
+    <div class="flow">
+      <span class="box">Webhook</span><span class="arr">→</span>
+      <span class="box">Deduplicate<small>Ticket + event ID</small></span><span class="arr">→</span>
+      <span class="box">Queue<small>Dead-letter queue</small></span><span class="arr">→</span>
+      <span class="box hl">Graph worker<small>Call, step and run limits</small></span><span class="arr">→</span>
+      <span class="box">Ticket API<small>Breaker · idempotency key</small></span>
+    </div>
+    <div class="cols">
+      <div class="card"><h3>Duplicate event</h3><p>Discard the second webhook before it starts the graph.</p></div>
+      <div class="card"><h3>Crash after writing</h3><p>Reuse the idempotency key when replaying the update.</p></div>
+    </div>
+    <div class="more"><a class="appx-link" href="#s26">Appendix: model and node retries</a><a class="appx-link" href="#a5">Appendix: circuit breaker</a></div>
+  </div>
+</section>
+<section class="slide divider" data-part="5" data-label="Measure" data-key="s28" id="s28" data-title="How do you show what your graph did?">
+  <div class="stage">
+    <div class="num">05</div>
+    <h1>How do you show what your graph did?</h1>
+    <div class="inpart">
+      <div>Homework 4<small>what to build and what to submit</small></div>
+      <div>Two support runs<small>human approval and the revision loop</small></div>
+      <div>Worth watching<small>the talks behind this lecture</small></div>
+    </div>
+    <p class="lead" style="margin-top:22px">What would you put in the report to show that the right branch ran?</p>
+  </div>
+</section>
+<section class="slide" data-part="5" data-key="s32" id="s32" data-title="Homework 4: build a support graph and prove it works">
+  <div class="stage">
+    <p class="eyebrow">Part 5 · Homework</p>
+    <h2>Homework 4: build a support graph and prove it works</h2>
+    <div class="cols">
+      <div class="card"><h3>Build the graph</h3>
+        <ul><li>Two roles with shared state and clear routing.</li><li>A revision loop with an explicit exit.</li><li>A checkpoint that lets an interrupted run resume.</li></ul>
+      </div>
+      <div class="card accent"><h3>Show the evidence</h3>
+        <ul><li>Route logs, a resume log and an isolated node test.</li><li>Compare with n8n on five shared requests using the same model.</li><li>Submit the code, report and instructions to run it.</li></ul>
+      </div>
+    </div>
+    <p class="handoff-line">One support system across three modules: control one agent in M3, coordinate roles in M4, resume safely after a failure in M5.</p>
+    <div class="more"><button data-detail="d-m4-homework">Normal, Advanced and submission checklist</button><button data-detail="d-m4-roles">What each role does</button><button data-detail="d-m3-m5">How the support system evolves from M3 to M5</button></div>
+  </div>
+</section>
+<section class="slide" data-part="5" data-key="s30" id="s30" data-title="Demo 2: approval and revision in LangGraph Studio">
+  <div class="stage">
+    <p class="eyebrow"><span class="demo-tag">DEMO 2</span><span class="layer l-graph">LangGraph</span></p>
+    <h2>Demo 2: approval and revision in LangGraph Studio</h2>
+    <div class="cols">
+      <div class="card"><h3>401 · An answer waits for approval</h3>
+        <p>Live in Studio. The Fact-checker returns <code>accept</code>. The graph pauses before writing the answer.</p>
+      </div>
+      <div class="card accent"><h3>605 · A draft goes through two revisions</h3>
+        <p>Saved run. The Fact-checker returns <code>revise</code> twice, then <code>accept</code> on the third draft.</p>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="slide" data-part="5" data-key="s33" id="s33" data-title="Worth watching: the talks behind this lecture">
+  <div class="stage">
+    <p class="eyebrow">After the lecture</p>
+    <h2>Worth watching: the talks behind this lecture</h2>
+    <p class="muted" style="margin:0 0 10px">Back to ticket 302: it needed a router, not a second agent; its route, its stop and the reason sit in the state.</p>
+    <div class="talks">
+      <div class="talk"><div class="tt"><a href="https://youtu.be/D7_ipDqhtwk" target="_blank" rel="noopener">How We Build Effective Agents</a></div>
+        <div class="who">Barry Zhang, Anthropic · AI Engineer, Apr 2025 · 15 min</div>
+        <p class="why2">Do not build agents for everything; keep them simple; think like your agent. Backs part 1.</p>
+        <div class="mo"><a href="https://youtu.be/D7_ipDqhtwk?t=52" target="_blank" rel="noopener"><b>0:52</b>three ideas</a><a href="https://youtu.be/D7_ipDqhtwk?t=151" target="_blank" rel="noopener"><b>2:31</b>not for everything</a><a href="https://youtu.be/D7_ipDqhtwk?t=207" target="_blank" rel="noopener"><b>3:27</b>the token budget</a><a href="https://youtu.be/D7_ipDqhtwk?t=344" target="_blank" rel="noopener"><b>5:44</b>keep it simple</a></div></div>
+      <div class="talk"><div class="tt"><a href="https://youtu.be/ow1we5PzK-o" target="_blank" rel="noopener">The Multi-Agent Architecture That Actually Ships</a></div>
+        <div class="who">Luke Alvoeiro, Factory · AI Engineer, May 2026 · 18 min</div>
+        <p class="why2">Agree on validation before implementation. See the <a href="#a8">Factory case</a>.</p>
+        <div class="mo"><a href="https://youtu.be/ow1we5PzK-o?t=276" target="_blank" rel="noopener"><b>4:36</b>three roles</a><a href="https://youtu.be/ow1we5PzK-o?t=298" target="_blank" rel="noopener"><b>4:58</b>validation contract</a><a href="https://youtu.be/ow1we5PzK-o?t=563" target="_blank" rel="noopener"><b>9:23</b>parallel agents conflict</a><a href="https://youtu.be/ow1we5PzK-o?t=590" target="_blank" rel="noopener"><b>9:50</b>features run serially</a></div></div>
+      <div class="talk"><div class="tt"><a href="https://youtu.be/9dYcwOkpCE8" target="_blank" rel="noopener">How We Solved Agent Building</a></div>
+        <div class="who">Andrew Qu, Vercel · AI Engineer, Sep 2026 · 18 min</div>
+        <p class="why2">Scoped agents lost useful context between stages. See the <a href="#s40">Vercel case</a>.</p>
+        <div class="mo"><a href="https://youtu.be/9dYcwOkpCE8?t=291" target="_blank" rel="noopener"><b>4:51</b>a chain of agents</a><a href="https://youtu.be/9dYcwOkpCE8?t=351" target="_blank" rel="noopener"><b>5:51</b>one agent</a><a href="https://youtu.be/9dYcwOkpCE8?t=491" target="_blank" rel="noopener"><b>8:11</b>just a file system</a></div></div>
+      <div class="talk"><div class="tt"><a href="https://youtu.be/8kMaTybvDUw" target="_blank" rel="noopener">12-Factor Agents</a></div>
+        <div class="who">Dex Horthy, HumanLayer · AI Engineer, Jul 2025 · 17 min</div>
+        <p class="why2">Own your control flow; small, focused agents of 3–10 steps. Backs parts 1 and 4.</p>
+        <div class="mo"><a href="https://youtu.be/8kMaTybvDUw?t=306" target="_blank" rel="noopener"><b>5:06</b>own your control flow</a><a href="https://youtu.be/8kMaTybvDUw?t=742" target="_blank" rel="noopener"><b>12:22</b>small, focused agents</a></div></div>
+    </div>
+    <div class="more"><button data-detail="d-qa">Questions people often ask</button></div>
+  </div>
+</section>
+<section class="slide case-index" data-part="5" data-key="s43" id="s43" data-title="HackerRank Orchestrate: five cases">
+  <div class="stage">
+    <p class="eyebrow">Case studies · 2026</p>
+    <h2>HackerRank Orchestrate: five cases</h2>
+    <ul class="case-menu" aria-label="Appendix case studies">
+      <li><b>May</b><a class="appx-link" href="#a12">Multi-Domain Support Triage</a></li>
+      <li><b>June</b><a class="appx-link" href="#a13">Multi-Modal Evidence Review</a></li>
+      <li><b>August</b><a class="appx-link" href="#a14">Message Notification Router</a></li>
+      <li><b>September</b><a class="appx-link" href="#a15">Buy or Wait?</a></li>
+      <li><b>October</b><a class="appx-link" href="#a16">Ghost Data Still Exists</a></li>
+    </ul>
+  </div>
+</section>
+<section class="slide divider" data-part="6" data-label="Appendix" data-main="false" data-key="a0" id="a0" data-title="Appendix: reference slides">
+  <div class="stage">
+    <div class="num">A</div>
+    <h1>Appendix: reference slides</h1>
+    <p><a class="appx-link" href="#a12">HackerRank Orchestrate: five cases</a></p>
+    <div class="inpart toc">
+      <div><a href="#a1">Swarm and network</a><small>“Why not let agents talk to each other directly?”</small></div>
+      <div><a href="#a2">Command or a conditional edge</a><small>“Where should the routing decision live?”</small></div>
+      <div><a href="#a3">Prebuilt supervisor or manual build</a><small>“Why not pip install langgraph-supervisor?”</small></div>
+      <div><a href="#a4">A2A in one slide</a><small>“How do agents of two companies talk?”</small></div>
+      <div><a href="#a5">Circuit breaker</a><small>“What exactly do the three states do?”</small></div>
+      <div><a href="#a7">A durable engine above LangGraph</a><small>“What if the process dies for good?”</small></div>
+      <div><a href="#s38">Deep Agents harness</a><small>“How does a harness package sub-agents and files?”</small></div>
+      <div><a href="#s8">A bounded agent node</a><small>“Where does the inner loop sit?”</small></div>
+      <div><a href="#a9">Programmatic tool calling</a><small>“Can we cut the round trips?”</small></div>
+      <div><a href="#a10">Checklist for your design</a><small>“What evidence shows my design is justified?”</small></div>
+      <div><a href="#s26">Retries at two levels</a><small>“Who retries a 429?”</small></div>
+      <div><a href="#s29">Counting every call</a><small>“How do I count the workers' tokens?”</small></div>
+      <div><a href="#s31">Fair to n8n</a><small>“Can n8n not do loops?”</small></div>
+      <div><a href="#s25">Resume after a crash</a><small>“Which agents run again?”</small></div>
+    </div>
+  </div>
+</section>
+<section class="slide" data-part="6" data-main="false" data-key="a1" id="a1" data-title="Swarm and network: handoffs without a centre are hard to trace">
+  <div class="stage">
+    <p class="eyebrow">Topologies<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>Swarm and network: handoffs without a centre are hard to trace</h2>
+    <div class="explain two"><div><b>How it works</b>an agent calls a handoff tool; the next agent takes over the conversation and answers the user itself</div><div><b>Where it fits</b>specialists who talk to the user directly: billing, then technical support, with no coordinator in between</div></div>
+    <table class="compact">
+      <tr><th></th><th>Supervisor</th><th>Swarm</th><th>Network</th></tr>
+      <tr><td><b>Who picks the next hop</b></td><td>the coordinator</td><td>the active agent</td><td>any agent</td></tr>
+      <tr><td><b>Where the route is visible</b></td><td>one field of state</td><td>a chain of handoffs</td><td>only in a full trace</td></tr>
+      <tr><td><b>Typical failure</b></td><td>coordinator overload</td><td>ping-pong between two agents</td><td>loops nobody owns</td></tr>
+      <tr><td><b>Stop</b></td><td>the coordinator's <code>finish</code></td><td>the active agent answers</td><td>needs an outside cap</td></tr>
+    </table>
+    <p class="watch"><span><b>Watch out</b>a swarm still needs caps in code: a handoff counter per conversation stops the ping-pong</span></p>
+  </div>
+</section>
+<section class="slide" data-part="6" data-main="false" data-key="a2" id="a2" data-title="Command or a conditional edge: decide where the routing decision should live">
+  <div class="stage">
+    <p class="eyebrow">Routing in LangGraph<span class="layer l-graph">LangGraph</span></p>
+    <h2>Command or a conditional edge: decide where the routing decision should live</h2>
+    <div class="explain two"><div><b>Conditional edge</b>a separate function reads the state after the node and names the next node</div><div><b>Command</b>the node itself returns the update and the next node in one value</div></div>
+    <div class="cols">
+<pre class="code sm"><span class="c"># conditional edge: routing outside the node</span>
+g.add_conditional_edges(<span class="s">"factchecker"</span>, after_check,
+    {<span class="s">"submit"</span>: <span class="s">"approval"</span>, <span class="s">"operator"</span>: <span class="s">"operator"</span>,
+     <span class="s">"human"</span>: <span class="s">"human"</span>})</pre>
+<pre class="code sm"><span class="c"># Command: routing inside the node</span>
+<span class="k">def</span> triage(s) -&gt; Command[Literal[<span class="s">"human"</span>, <span class="s">"operator"</span>]]:
+    ...
+    <span class="k">return</span> Command(goto=<span class="s">"operator"</span>,
+                   update={<span class="s">"classification"</span>: c})</pre>
+    </div>
+    <ul class="points">
+      <li>Edge: the node stays a pure worker; the routing rule can be tested alone</li>
+      <li>Command: one place when the decision and the update come from the same work</li>
+      <li>Command needs the destinations in its type hint, or the graph drawing shows no edges</li>
+    </ul>
+    <p class="src"><code>after_check</code> and <code>triage</code> are the functions from <a href="#s18">slide 19</a>; <code>g</code> is the StateGraph builder.</p>
+  </div>
+</section>
+<section class="slide" data-part="6" data-main="false" data-key="a3" id="a3" data-title="Build a supervisor with explicit routing and stop rules">
+  <div class="stage">
+    <p class="eyebrow">Manual supervisor<span class="layer l-graph">LangGraph</span></p>
+    <h2>Build a supervisor with explicit routing and stop rules</h2>
+    <p class="lead">M4 uses a supervisor node, a code check and a conditional edge.</p>
+    <div class="flow">
+      <span class="box">Supervisor proposes<small><code>ask_factchecker</code></small></span><span class="arr">→</span>
+      <span class="box hl">Code checks state<small>Is there a draft to check?</small></span><span class="arr">→</span>
+      <span class="box">Edge routes on <code>next</code><small>run the selected worker node</small></span>
+    </div>
+    <div class="cols">
+      <div class="card"><h3>Allowed</h3><p>Set <code>next = "factchecker"</code>. Return a short result to the Supervisor after the node runs.</p></div>
+      <div class="card"><h3>Refused</h3><p>Return the reason to the Supervisor so it can choose again. On a terminal path, record the reason in <code>stop</code>.</p></div>
+    </div>
+    <div class="so"><b>In practice</b>Define exactly what the supervisor sees, which actions can run and why the graph stops.</div>
+    <p class="src"><a href="https://docs.langchain.com/oss/python/langchain/multi-agent/subagents#migrate-from-langgraph-supervisor">LangChain guide: explicit tool calling for new builds</a></p>
+  </div>
+</section>
+<section class="slide" data-part="6" data-main="false" data-key="a4" id="a4" data-title="Agent2Agent lets one agent delegate work to another">
+  <div class="stage">
+    <p class="eyebrow">Protocols · A2A<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>Agent2Agent lets one agent delegate work to another</h2>
+    <p class="lead">An open protocol for sending messages and tracking work across agent systems.</p>
+    <svg class="case-graph a2a-diagram" viewBox="0 0 1000 236" role="img" aria-label="The support agent reads the billing Agent Card to learn its skill and endpoint, sends a message asking for a refund review, and gets a task ID. The support agent polls that task and receives the completed result.">
+      <defs><marker id="a2a-arrow" class="case-tip" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" refX="9" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z"/></marker></defs>
+      <g class="case-node model"><rect x="22" y="6" width="276" height="59" rx="10"/><text class="case-node-title" x="160" y="30">Support agent</text><text class="case-node-sub" x="160" y="52">A2A client</text></g>
+      <g class="case-node model"><rect x="685" y="6" width="294" height="59" rx="10"/><text class="case-node-title" x="832" y="30">Billing agent</text><text class="case-node-sub" x="832" y="52">Agent Card lists skills and endpoint</text></g>
+      <path class="case-edge tool" d="M160 65 V229 M832 65 V229"/>
+      <path class="case-edge" d="M160 101 H832" marker-end="url(#a2a-arrow)"/><text class="case-edge-label" x="496" y="93">Send Message · request a refund review · return immediately</text>
+      <path class="case-edge" d="M832 141 H160" marker-end="url(#a2a-arrow)"/><text class="case-edge-label" x="496" y="132">Task T42 · working</text>
+      <path class="case-edge" d="M160 179 H832" marker-end="url(#a2a-arrow)"/><text class="case-edge-label" x="496" y="170">Get Task · T42</text>
+      <path class="case-edge" d="M832 217 H160" marker-end="url(#a2a-arrow)"/><text class="case-edge-label" x="496" y="208">Task T42 · completed + assessment artifact</text>
+    </svg>
+    <div class="explain two"><div><b>Message</b>A quick interaction can return a direct message.</div><div><b>Task and artifact</b>An ID tracks work. An artifact is an output such as a report.</div></div>
+    <p class="src"><a href="https://a2a-protocol.org/latest/topics/life-of-a-task/">A2A specification guide · Life of a Task</a></p>
+  </div>
+</section>
+<section class="slide" data-part="6" data-main="false" data-key="a5" id="a5" data-title="A circuit breaker has three states: closed, open, half-open">
+  <div class="stage">
+    <p class="eyebrow">Reliability<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>A circuit breaker has three states: closed, open, half-open</h2>
+    <div class="explain two"><div><b>Problem</b>a storm of 503 errors from the ticket API: every worker keeps retrying and adds load to a service that is trying to recover</div><div><b>Fix</b>after N failures stop calling for a cool-down, then let one probe through</div></div>
+    <svg class="nm gw" viewBox="0 0 900 170" role="img" aria-label="Closed: calls pass. After N failures the breaker opens and calls fail fast. After a cool-down it goes half-open and lets one probe through: success closes it, failure opens it again.">
+      <rect class="goodbox" x="20" y="60" width="180" height="56" rx="10"/><text x="110" y="85" text-anchor="middle">closed</text><text class="tiny" x="110" y="104" text-anchor="middle">calls pass</text>
+      <rect class="badbox" x="360" y="60" width="180" height="56" rx="10"/><text x="450" y="85" text-anchor="middle">open</text><text class="tiny" x="450" y="104" text-anchor="middle">calls fail fast</text>
+      <rect class="hub" x="700" y="60" width="180" height="56" rx="10"/><text x="790" y="85" text-anchor="middle">half-open</text><text class="tiny" x="790" y="104" text-anchor="middle">one probe call</text>
+      <line class="ln" x1="200" y1="78" x2="360" y2="78"/><text class="tiny" x="280" y="70" text-anchor="middle">N failures</text>
+      <line class="ln" x1="540" y1="78" x2="700" y2="78"/><text class="tiny" x="620" y="70" text-anchor="middle">cool-down over</text>
+      <line class="ln dash" x1="700" y1="100" x2="540" y2="100"/><text class="tiny" x="620" y="120" text-anchor="middle">probe fails</text>
+      <path class="ln dash" d="M790 116 L790 150 L110 150 L110 116" fill="none"/><text class="tiny" x="450" y="145" text-anchor="middle">probe succeeds</text>
+    </svg>
+    <p class="watch"><span><b>Watch out</b>an open breaker must lead somewhere: on the desk, the ticket goes back to the queue or to a human. A retry repeats one call; a breaker stops all calls to a failing service</span></p>
+  </div>
+</section>
+<section class="slide" data-part="6" data-main="false" data-key="a7" id="a7" data-title="A durable engine above, LangGraph inside: the durable layer comes in module 5">
+  <div class="stage">
+    <p class="eyebrow">Durable execution · module 5<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>A durable engine above, LangGraph inside: the durable layer comes in module 5</h2>
+    <div class="explain two"><div><b>Problem</b>a checkpoint keeps the data, but nobody restarts a dead process or resumes a thread by itself</div><div><b>Fix</b>a durable engine runs the workflow; the graph run, or its costliest step, becomes an activity it retries</div></div>
+    <div class="flow">
+      <span class="box hl">durable workflow, Temporal for example<small>retries, timers, survives restarts</small></span><span class="arr">→</span>
+      <span class="box">activity: run the graph<small>LangGraph with its checkpointer</small></span><span class="arr">→</span>
+      <span class="box">model calls and tools</span>
+    </div>
+    <ul class="points">
+      <li>Start from the business effect: what must happen exactly once, and what may repeat</li>
+      <li>Keep the workflow code deterministic; model calls live in activities</li>
+      <li>Temporal is one option; module 5 compares the stacks and puts your costliest step behind such a layer</li>
+    </ul>
+    <p class="watch"><span><b>Watch out</b>the M4 demo project does not resume a thread automatically: a process killed mid-call re-runs and re-bills that node on resume</span></p>
+  </div>
+</section>
+<section class="slide" data-part="6" data-key="s38" id="s38" data-title="Deep Agents ships this design as a harness: sub-agents, files, an optional plan" data-main="false">
+  <div class="stage">
+    <p class="eyebrow">Part 3 · A ready harness<span class="layer l-graph" data-short="Deep Agents">Deep Agents · on LangGraph</span></p>
+    <h2>Deep Agents ships this design as a harness: sub-agents, files, an optional plan</h2>
+    <div class="explain"><div><b>Problem</b>the supervisor, the handoff and the artifact store get rebuilt by hand in every project</div><div><b>Fix</b>a harness that brings them built in; you write the roles, the tools and the contracts</div><div><b>Result</b>the patterns of this lecture, one constructor call away: <code>create_deep_agent</code></div></div>
+    <table class="compact">
+      <tr><th>This lecture</th><th>In Deep Agents</th></tr>
+      <tr><td>Workers as tools (<a href="#s35">slide 20</a>)</td><td>a built-in <code>task</code> tool starts a sub-agent</td></tr>
+      <tr><td>A clean context per worker (<a href="#s34">slide 14</a>)</td><td>each <code>task</code> call gets a new context by default (<code>mode: "isolated"</code>); <code>"fork"</code> inherits the parent's conversation</td></tr>
+      <tr><td>Artifacts by reference (<a href="#s17">slide 18</a>)</td><td>file tools: <code>ls</code>, <code>read_file</code>, <code>write_file</code>, <code>edit_file</code>; workers pass file names, not the text</td></tr>
+      <tr><td>The orchestrator plans (<a href="#a8">Factory case</a>)</td><td>a to-do list tool, opt-in since v0.7 through <code>TodoListMiddleware</code></td></tr>
+      <tr><td>Checkpoints, pause, streaming</td><td>the LangGraph runtime underneath</td></tr>
+    </table>
+    <p class="src">LangChain docs, “Deep Agents overview” and “Subagents”, checked 26.11.2026. “LangGraph is an agent runtime, LangChain is an agent framework, and Deep Agents is an agent harness.” Sydney Runkle, LangChain blog, Aug 2026. The docs list when not to use sub-agents: “Simple, single-step tasks”, “When the overhead outweighs benefits”.</p>
+    <div class="so"><b>In practice</b>Build homework 4 by hand on LangGraph; take a harness once you know which of its pieces your task needs. The double charge needs none of them.</div>
+  </div>
+</section>
+<section class="slide" data-part="6" data-key="s8" id="s8" data-title="The agent loop can live inside one bounded node; the outer route stays code" data-main="false">
+  <div class="stage">
+    <p class="eyebrow">Where autonomy lives<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>The agent loop can live inside one bounded node; the outer route stays code</h2>
+    <div class="explain"><div><b>Problem</b>give the model the whole route, and every run differs and every test costs model calls</div><div><b>Fix</b>a fixed outer route; the loop runs only inside the node that needs it</div><div><b>Result</b>one non-deterministic node; the rest of the route is tested without a model</div></div>
+    <svg class="nm" viewBox="0 0 1000 220" role="img" aria-label="A fixed outer route: ticket, Classifier, Operator, Fact-checker, pause, write. Only the Operator box contains a loop between the model and the knowledge-base search, capped at 6 model calls and 3 searches.">
+      <rect class="nd" x="10" y="90" width="90" height="40" rx="8"/><text class="sm" x="55" y="115" text-anchor="middle">ticket</text>
+      <line class="ln" x1="100" y1="110" x2="130" y2="110"/>
+      <rect class="nd" x="130" y="90" width="120" height="40" rx="8"/><text class="sm" x="190" y="115" text-anchor="middle">Classifier</text>
+      <line class="ln" x1="250" y1="110" x2="290" y2="110"/>
+      <rect class="zone" x="290" y="20" width="320" height="180" rx="14"/>
+      <text class="lbl2" x="450" y="44" text-anchor="middle">Operator node: the only loop</text>
+      <rect class="hub" x="315" y="85" width="120" height="50" rx="10"/><text x="375" y="115" text-anchor="middle">model</text>
+      <rect class="nd" x="465" y="85" width="125" height="50" rx="10"/><text class="sm" x="527" y="108" text-anchor="middle">search_</text><text class="sm" x="527" y="126" text-anchor="middle">knowledge_base</text>
+      <line class="ln" x1="435" y1="100" x2="465" y2="100"/><line class="ln" x1="435" y1="120" x2="465" y2="120"/>
+      <text class="tiny" x="450" y="180" text-anchor="middle">caps in code: 6 model calls · 3 searches</text>
+      <line class="ln" x1="610" y1="110" x2="650" y2="110"/>
+      <rect class="nd" x="650" y="90" width="120" height="40" rx="8"/><text class="sm" x="710" y="115" text-anchor="middle">Fact-checker</text>
+      <line class="ln" x1="770" y1="110" x2="800" y2="110"/>
+      <rect class="nd" x="800" y="90" width="80" height="40" rx="8"/><text class="sm" x="840" y="115" text-anchor="middle">pause</text>
+      <line class="ln" x1="880" y1="110" x2="905" y2="110"/>
+      <rect class="nd" x="905" y="90" width="85" height="40" rx="8"/><text class="sm" x="947" y="115" text-anchor="middle">write</text>
+    </svg>
+    <div class="cols">
+      <div class="card"><h3>The model decides</h3><p>which search to run, when the draft is grounded, whether to answer or to escalate</p></div>
+      <div class="card accent"><h3>The code decides</h3><p>where the loop sits, the caps (6 calls, 3 searches), the approval before the write, the escalation at a cap</p></div>
+    </div>
+    <p class="src">Dex Horthy, “12-Factor Agents”, factor 10: “Agents are just one building block in a larger, mostly deterministic system”.</p>
+    <p class="watch"><span><b>Watch out</b>a model with no progress repeats itself: with an ambiguous state summary, a supervisor in our demo asked for the same check eight times until a cap in code stopped it (<a href="#s19">demo 1</a>)</span></p>
+  </div>
+</section>
+<section class="slide" data-part="6" data-main="false" data-key="a9" id="a9" data-title="Programmatic tool calling: the model writes a script that calls the tools">
+  <div class="stage">
+    <p class="eyebrow">Fewer round trips<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>Programmatic tool calling: the model writes a script that calls the tools</h2>
+    <div class="explain two"><div><b>Problem</b>every tool result goes back through the model: one call per step, and the whole result enters the context</div><div><b>Fix</b>the model writes a short script; a sandbox runs the tools and filters the results; only the answer comes back</div></div>
+    <div class="cols">
+      <div class="card bad"><h3>Tool call by tool call</h3><p>search → model → search → model → answer: one model call per tool result, and every passage lands in the context.</p></div>
+      <div class="card good"><h3>Code mode</h3><p>model → script runs both searches and keeps only matching passages → model → answer.</p></div>
+    </div>
+    <p class="src">Described in “The Future of MCP” (AI Engineer) as Code Mode and programmatic tool calling; the sandbox is a V8 isolate or a similar runtime.</p>
+    <p class="watch"><span><b>Watch out</b>the script runs your tools with the model's logic: it needs the same sandbox and permissions as any untrusted code</span></p>
+  </div>
+</section>
+<section class="slide" data-part="6" data-main="false" data-key="a10" id="a10" data-title="Checklist: the evidence that your multi-agent design is justified">
+  <div class="stage">
+    <p class="eyebrow">Checklist</p>
+    <h2>Checklist: the evidence that your multi-agent design is justified</h2>
+    <ul class="check">
+      <li>An answer to the four questions for every agent, as a heuristic<small><a href="#s11">slide 10</a></small></li>
+      <li>An ownership map: field, writer, reader, reducer<small><a href="#s17">slide 18</a></small></li>
+      <li>A handoff spec per worker: the brief in, the summary and references out<small><a href="#s34">slide 14</a></small></li>
+      <li>A route log per request and the legal moves per state<small><a href="#s41">slide 21</a></small></li>
+      <li>A reducer test for every field two branches write<small><a href="#s36">slide 22</a></small></li>
+      <li>The stop reason in state, the loop cap and a resume log<small><a href="#s24">slide 29</a></small></li>
+      <li>Retry values read from the installed client<small><a class="appx-link" href="#s26">Appendix: retries</a></small></li>
+      <li>Cost per agent with date, model and price; the baseline on the same tickets<small><a class="appx-link" href="#s29">Appendix: counting tokens</a></small></li>
+    </ul>
+  </div>
+</section>
+<section class="slide" data-part="6" data-key="s25" id="s25" data-title="The crash log shows exactly which nodes ran again" data-main="false">
+  <div class="stage">
+    <p class="eyebrow">Resume<span class="layer l-graph">LangGraph</span></p>
+    <h2>The crash log shows exactly which nodes ran again</h2>
+    <div class="explain"><div><b>Problem</b>the process dies at the Fact-checker; without a checkpoint you pay for the Classifier and the Operator again</div><div><b>Fix</b><code>SqliteSaver</code>, synchronous durability and the same <code>thread_id</code>. After a crash: <code>graph.invoke(None, config)</code>, no new input. After the approval pause: <code>graph.invoke(Command(resume="approve"), config)</code></div><div><b>Result</b>in this crash, Classifier and Operator each ran once; Fact-checker entered twice</div></div>
+    <table class="compact">
+      <tr><th>Process</th><th>Node journal (a file written from inside each node)</th></tr>
+      <tr><td><b>1</b></td><td>classifier enter · exit → operator enter · exit → factchecker enter → <span class="pill p-bad">killed, exit 137</span></td></tr>
+      <tr><td><b>2</b>, same <code>thread_id</code></td><td>factchecker enter · exit → approval: pause</td></tr>
+      <tr><td><b>3</b>, <code>Command(resume="approve")</code></td><td>approval · exit → submit enter · exit</td></tr>
+      <tr class="hl"><td><b>Entries per node</b></td><td>classifier 1 · operator 1 · factchecker 2 · approval 2 (pause and resume, by design) · submit 1</td></tr>
+    </table>
+    <p class="src"><b>Source:</b> demo project log <code>agent_v3/runs/20261017-1626-crash-at-node-hard-kill.log</code>: a hard kill (<code>os._exit(137)</code>) at the entry of the Fact-checker on ticket 401, three separate processes. A separate two-branch test in <code>tests/test_superstep.py</code> checks recovery within one superstep. The demo project resumes with <code>Command(resume={"decision": …, "by": "human"})</code>; shortened on the slide.</p>
+    <p class="watch"><span><b>Watch out</b>a checkpoint is not an exactly-once effect: the node that was running starts again from its first line, so an effect it made before the crash happens again (M3, demo 2) unless the write carries an idempotency key</span></p>
+  </div>
+</section>
+<section class="slide" data-part="6" data-key="s26" id="s26" data-title="Retries live at two levels; the model client is the one that handles 429" data-main="false">
+  <div class="stage">
+    <p class="eyebrow">Retries<span class="layer l-graph">LangGraph</span></p>
+    <h2>Retries live at two levels; the model client is the one that handles 429</h2>
+    <div class="explain"><div><b>Problem</b>one burst of 429 (rate limit) errors ends a ticket of 20 model calls; a node retry re-runs calls already paid for</div><div><b>Fix</b>the client retries one request, <code>RetryPolicy</code> the whole node: raise the client's <code>max_retries</code>, set a timeout, no node retry on a write</div><div><b>Result</b>a 429 costs a backoff, not the ticket</div></div>
+    <table class="compact">
+      <tr><th>Level</th><th>What it repeats</th><th>429</th><th>Default, measured</th><th>On the demo project</th></tr>
+      <tr class="hl"><td><b>Model client</b><small>ChatOpenAI → OpenAI SDK</small></td><td>one HTTP request; honours <code>Retry-After</code></td><td>yes</td><td>2 retries; read timeout 600 s</td><td><code>max_retries=10</code>, <code>timeout=60</code></td></tr>
+      <tr><td><b>Node <code>RetryPolicy</code></b></td><td>the whole node, its finished model calls included</td><td>not for raw <code>httpx</code> / <code>requests</code> errors; the SDK's <code>RateLimitError</code> is retried, the whole node again</td><td>3 attempts, 0.5 s, ×2</td><td>none in M4; never on <code>submit</code></td></tr>
+    </table>
+    <p class="muted" style="margin-top:10px;font-size:15px">Measured on the demo project: a node with two model calls that failed on the second re-ran the first, 3 calls billed instead of 2. A client retry under a node retry multiplies: 3 × 3 = 9 requests to a server that always fails.</p>
+    <p class="src"><b>Source:</b> demo project log <code>20261017-1627-retry-experiments.log</code>, langchain-openai 1.7.2, openai 3.31.0, a mock server answering 429 or 503.</p>
+    <p class="watch"><span><b>Watch out</b><code>Retry-After</code>, backoff with jitter and a retry budget per run matter more than the number. Defaults change between versions: read them from the installed client. ChatOpenAI and ChatAnthropic retry 2 times; 6 is Google's client; the LangChain docs suggest 10–15 for long agent runs</span></p>
+  </div>
+</section>
+<section class="slide" data-part="6" data-key="s29" id="s29" data-title="Count tokens with the chat-model callback; the state&#x27;s messages miss the workers" data-main="false">
+  <div class="stage">
+    <p class="eyebrow">Counting tokens<span class="layer l-graph">LangGraph</span></p>
+    <h2>Count tokens with the chat-model callback; the state's messages miss the workers</h2>
+    <div class="explain"><div><b>Problem</b>summing <code>usage_metadata</code> over the final state misses calls whose messages never reach it, such as a worker called inside a tool (<a href="#s35">slide 20</a>)</div><div><b>Fix</b>wrap the graph call in <code>get_usage_metadata_callback()</code></div><div><b>Result</b>every model call of the run, summed per model</div></div>
+    <div class="cols wide-l">
+<pre class="code sm"><span class="k">from</span> langchain_core.callbacks <span class="k">import</span> (
+    get_usage_metadata_callback)
+
+<span class="k">with</span> get_usage_metadata_callback() <span class="k">as</span> cb:
+    graph.invoke(initial_state(text, 301), config)
+
+print(cb.usage_metadata)
+<span class="c"># {'gpt-4o-mini-2024-07-18':</span>
+<span class="c">#   {'input_tokens': …, 'output_tokens': …,</span>
+<span class="c">#    'input_token_details': {'cache_read': …}}}</span></pre>
+      <div>
+        <h3>Write down with every number</h3>
+        <ul class="points">
+          <li>date of the measurement<small>measured on 17.10.2026</small></li>
+          <li>model and snapshot<small><code>gpt-4o-mini-2024-07-18</code>, both versions</small></li>
+          <li>price per 1M tokens: input, cached, output<small>USD 0.15 · 0.075 · 0.60 for <code>gpt-4o-mini</code></small></li>
+          <li>cost = (input − cached) × input price + cached × cached price + output × output price</li>
+        </ul>
+      </div>
+    </div>
+    <p class="src"><code>graph</code> is the compiled graph; <code>initial_state()</code> builds every field of <code>GraphState</code> (see <code>state.py</code>); <code>config</code> carries <code>thread_id</code> and <code>recursion_limit</code>. Checked on 26.11.2026 with a scripted graph whose tool calls a second model (langchain-core 1.6.12, langgraph 1.2.15): the callback counted 44 tokens, the sum over the final state 22.</p>
+    <p class="watch"><span><b>Watch out</b>cached input is billed at half price for this model, and providers price the cache differently: on the demo project 55 % (graph) and 83 % (n8n) of input tokens were cached, so a formula without the cache overstates the cost</span></p>
+  </div>
+</section>
+<section class="slide" data-part="6" data-key="s31" id="s31" data-title="Be fair to n8n: it has loops, memory, routing and evals; compare what they cost" data-main="false">
+  <div class="stage">
+    <p class="eyebrow">Fair to n8n<span class="layer l-n8n">n8n</span><span class="layer l-graph">LangGraph</span></p>
+    <h2>Be fair to n8n: it has loops, memory, routing and evals; compare what they cost</h2>
+    <div class="explain"><div><b>Problem</b>reports claim n8n “cannot loop”; that is false and fails the homework check</div><div><b>Fix</b>price each capability on your own n8n</div><div><b>Result</b>a conclusion about cost, not about missing features</div></div>
+    <table class="compact">
+      <tr><th>Capability in n8n</th><th>What it cost on the demo project</th><th>In the graph</th></tr>
+      <tr><td><b>Routing</b> · Switch node</td><td>about 6 minutes, worked on the first run</td><td>a 14-line function</td></tr>
+      <tr><td><b>Loop</b> · IF back-edge, counter in a Code node</td><td>about 12 minutes, 13 nodes, one failed attempt</td><td>the <code>objections</code> field and a cap</td></tr>
+      <tr><td><b>Memory</b> · Simple Memory</td><td>lives in the process: on one session key it leaked ticket 305 into 301, empty after a restart</td><td>a checkpoint per <code>thread_id</code></td></tr>
+      <tr><td><b>Checking one node</b> · Execute step</td><td>runs the node with its predecessors: 9 node executions, 2 model calls to reach one node</td><td>call the node function from a test</td></tr>
+    </table>
+    <p class="src"><b>Source:</b> <code>m4/report.md</code>, “price of the n8n capabilities”, n8n 2.39.10 Community, on copies of the baseline workflow; minutes include our estimate of writing the generator scripts.</p>
+    <div class="so"><b>In practice</b>Keep n8n for a linear flow that a person must see and change; move to code when state must outlive a node and decisions happen between passes.</div>
+  </div>
+</section>
+
+<section class="slide" data-part="6" data-main="false" data-key="a12" id="a12" data-title="Multi-Domain Support Triage">
+  <div class="stage">
+    <p class="eyebrow">HackerRank Orchestrate · May 2026<span class="layer l-concept">Source walkthrough</span></p>
+    <h2>Multi-Domain Support Triage</h2>
+    <div class="explain two">
+      <div><b>Challenge</b>Classify tickets for HackerRank, Claude and Visa. Answer from the supplied support articles or escalate.</div>
+      <div><b>Implementation shown</b>Saai Syvendra · 1st place<br>Diagram based on the author’s published code.</div>
+    </div>
+    <svg class="case-graph" viewBox="0 0 1120 286" role="img" aria-labelledby="a12-graph-title a12-graph-desc">
+      <title id="a12-graph-title">Implementation architecture</title>
+      <desc id="a12-graph-desc">A ticket passes an early screen. A resolved case can bypass the main agent. Other tickets reach one support agent, which can repeatedly search, read, or grep the local corpus. A citation guard checks which articles were opened before a reply or escalation is written.</desc>
+      <defs>
+        <marker id="a12-run" class="case-tip run" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" refX="9" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z"/></marker>
+        <marker id="a12-tool" class="case-tip tool" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" refX="9" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z"/></marker>
+        <marker id="a12-loop" class="case-tip loop" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" refX="9" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z"/></marker>
+      </defs>
+      <path class="case-edge run" d="M165 139 H214" marker-end="url(#a12-run)"/>
+      <path class="case-edge run" d="M388 139 H445" marker-end="url(#a12-run)"/>
+      <path class="case-edge run" d="M640 139 H701" marker-end="url(#a12-run)"/>
+      <path class="case-edge run" d="M872 139 H931" marker-end="url(#a12-run)"/>
+      <path class="case-edge run" d="M301 105 V44 H1019 V105" marker-end="url(#a12-run)"/>
+      <path class="case-edge tool" d="M486 173 V215" marker-end="url(#a12-tool)"/>
+      <path class="case-edge loop" d="M599 215 V173" marker-end="url(#a12-loop)"/>
+      <g class="case-node data">
+        <rect x="12" y="105" width="153" height="68" rx="10"/>
+        <text x="88.5" y="137" class="case-node-title">Support ticket</text>
+        <text x="88.5" y="160" class="case-node-sub">Three product domains</text>
+      </g>
+      <g class="case-node code">
+        <rect x="214" y="105" width="174" height="68" rx="10"/>
+        <text x="301" y="137" class="case-node-title">Early screen</text>
+        <text x="301" y="160" class="case-node-sub">Handle simple cases</text>
+      </g>
+      <g class="case-node model">
+        <rect x="445" y="105" width="195" height="68" rx="10"/>
+        <text x="542.5" y="137" class="case-node-title">Support agent</text>
+        <text x="542.5" y="160" class="case-node-sub">One main reasoning loop</text>
+      </g>
+      <g class="case-node gate">
+        <rect x="701" y="105" width="171" height="68" rx="10"/>
+        <text x="786.5" y="137" class="case-node-title">Citation guard</text>
+        <text x="786.5" y="160" class="case-node-sub">Was the article opened?</text>
+      </g>
+      <g class="case-node data">
+        <rect x="931" y="105" width="176" height="68" rx="10"/>
+        <text x="1019" y="137" class="case-node-title">Decision row</text>
+        <text x="1019" y="160" class="case-node-sub">Reply or escalate</text>
+      </g>
+      <g class="case-node data">
+        <rect x="429" y="215" width="227" height="60" rx="10"/>
+        <text x="542.5" y="243" class="case-node-title">Read-only support tool</text>
+        <text x="542.5" y="266" class="case-node-sub">Search · read · grep</text>
+      </g>
+      <text class="case-edge-label run" x="660" y="34">Resolved early · bypass the main agent</text>
+      <text class="case-edge-label tool" x="435" y="201">Call tool</text>
+      <text class="case-edge-label loop" x="682" y="201">Result → next turn</text>
+    </svg>
+    <div class="case-legend" aria-label="Diagram key">
+      <span class="model">Model</span><span class="code">Code</span><span class="gate">Decision check</span><span class="data">Data or tools</span><span class="loop">Repeat</span>
+    </div>
+    <div class="so"><b>In practice</b>Give the agent scoped tools. Let code check whether it opened the sources it cites.</div>
+    <nav class="more case-links" aria-label="Case sources"><a class="appx-link" href="https://github.com/interviewstreet/hackerrank-orchestrate-may26/blob/main/problem_statement.md" target="_blank" rel="noopener">Original brief</a><a class="appx-link" href="https://www.hackerrank.com/contests/hackerrank-orchestrate-may26/challenges/support-agent/leaderboard" target="_blank" rel="noopener">Leaderboard</a><a class="appx-link" href="https://github.com/saai-syvendra/hackerrank-orchestrate" target="_blank" rel="noopener">Published code</a><a class="appx-link" href="https://saai.syvendra.com/myspace/hackerrank-orchestrate" target="_blank" rel="noopener">Author’s notes</a></nav>
+  </div>
+</section>
+<section class="slide" data-part="6" data-main="false" data-key="a13" id="a13" data-title="Multi-Modal Evidence Review">
+  <div class="stage">
+    <p class="eyebrow">HackerRank Orchestrate · June 2026<span class="layer l-concept">Source walkthrough</span></p>
+    <h2>Multi-Modal Evidence Review</h2>
+    <div class="explain two">
+      <div><b>Challenge</b>Use claim photos, conversation, history and evidence rules to decide whether a damage claim is supported, contradicted or inconclusive.</div>
+      <div><b>Implementation shown</b>Sristee Shrivastava · 1st place<br>Diagram based on the author’s published code.</div>
+    </div>
+    <svg class="case-graph" viewBox="0 0 1120 286" role="img" aria-labelledby="a13-graph-title a13-graph-desc">
+      <title id="a13-graph-title">Implementation architecture</title>
+      <desc id="a13-graph-desc">Evidence enters a single vision agent. The agent can call a closer image inspection or a lookup of evidence requirements and continue with the result. Once it submits a structured verdict, Python validates the schema and applies safety rules. Processing errors get a manual review flag.</desc>
+      <defs>
+        <marker id="a13-run" class="case-tip run" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" refX="9" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z"/></marker>
+        <marker id="a13-tool" class="case-tip tool" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" refX="9" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z"/></marker>
+        <marker id="a13-loop" class="case-tip loop" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" refX="9" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z"/></marker>
+      </defs>
+      <path class="case-edge run" d="M171 134 H229" marker-end="url(#a13-run)"/>
+      <path class="case-edge run" d="M414 134 H476" marker-end="url(#a13-run)"/>
+      <path class="case-edge run" d="M641 134 H699" marker-end="url(#a13-run)"/>
+      <path class="case-edge run" d="M873 134 H931" marker-end="url(#a13-run)"/>
+      <path class="case-edge tool" d="M264 168 V214" marker-end="url(#a13-tool)"/>
+      <path class="case-edge loop" d="M379 214 V168" marker-end="url(#a13-loop)"/>
+      <g class="case-node data">
+        <rect x="12" y="100" width="159" height="68" rx="10"/>
+        <text x="91.5" y="132" class="case-node-title">Claim evidence</text>
+        <text x="91.5" y="155" class="case-node-sub">Photos and history</text>
+      </g>
+      <g class="case-node model">
+        <rect x="229" y="100" width="185" height="68" rx="10"/>
+        <text x="321.5" y="132" class="case-node-title">Vision agent</text>
+        <text x="321.5" y="155" class="case-node-sub">Reviews the claim</text>
+      </g>
+      <g class="case-node code">
+        <rect x="476" y="100" width="165" height="68" rx="10"/>
+        <text x="558.5" y="132" class="case-node-title">Schema check</text>
+        <text x="558.5" y="155" class="case-node-sub">Allowed fields and values</text>
+      </g>
+      <g class="case-node gate">
+        <rect x="699" y="100" width="174" height="68" rx="10"/>
+        <text x="786" y="132" class="case-node-title">Safety gate</text>
+        <text x="786" y="155" class="case-node-sub">Python enforces policy</text>
+      </g>
+      <g class="case-node data">
+        <rect x="931" y="100" width="177" height="68" rx="10"/>
+        <text x="1019.5" y="132" class="case-node-title">Verdict row</text>
+        <text x="1019.5" y="155" class="case-node-sub">Flag errors for review</text>
+      </g>
+      <g class="case-node data">
+        <rect x="191" y="214" width="261" height="60" rx="10"/>
+        <text x="321.5" y="242" class="case-node-title">Agent tools</text>
+        <text x="321.5" y="265" class="case-node-sub">Inspect an image · look up rules</text>
+      </g>
+      <text class="case-edge-label run" x="463" y="87">Submit verdict</text>
+      <text class="case-edge-label tool" x="204" y="196">Call tool</text>
+      <text class="case-edge-label loop" x="490" y="196">Result → next turn</text>
+      <text class="case-edge-label loop" x="323" y="73">Bounded tool loop</text>
+    </svg>
+    <div class="case-legend" aria-label="Diagram key">
+      <span class="model">Model</span><span class="code">Code</span><span class="gate">Decision check</span><span class="data">Data or tools</span><span class="loop">Repeat</span>
+    </div>
+    <div class="so"><b>In practice</b>Cap image rechecks and apply the evidence rules after the model returns its verdict.</div>
+    <nav class="more case-links" aria-label="Case sources"><a class="appx-link" href="https://raw.githubusercontent.com/interviewstreet/hackerrank-orchestrate-june26/main/problem_statement.md" target="_blank" rel="noopener">Original brief</a><a class="appx-link" href="https://www.hackerrank.com/contests/hackerrank-orchestrate-june26/challenges/multi-modal-review/leaderboard" target="_blank" rel="noopener">Leaderboard</a><a class="appx-link" href="https://github.com/srshriv/Multi-Modal_Evidence_Review_System-Orchestrate_Winner" target="_blank" rel="noopener">Published code</a><a class="appx-link" href="https://github.com/srshriv/Multi-Modal_Evidence_Review_System-Orchestrate_Winner#key-design-decisions" target="_blank" rel="noopener">Author’s notes</a></nav>
+  </div>
+</section>
+<section class="slide" data-part="6" data-main="false" data-key="a14" id="a14" data-title="Message Notification Router">
+  <div class="stage">
+    <p class="eyebrow">HackerRank Orchestrate · August 2026<span class="layer l-concept">Source walkthrough</span></p>
+    <h2>Message Notification Router</h2>
+    <div class="explain two">
+      <div><b>Challenge</b>Route WhatsApp-style messages to notify, digest or mute, using text, images, voice notes and the recipient’s history.</div>
+      <div><b>Implementation shown</b>Sunny · 15th place<br>Diagram based on the author’s published code.</div>
+    </div>
+    <svg class="case-graph" viewBox="0 0 1120 286" role="img" aria-labelledby="a14-graph-title a14-graph-desc">
+      <title id="a14-graph-title">Implementation architecture</title>
+      <desc id="a14-graph-desc">Incoming messages go through media processing and a risk scan. The router retrieves relevant message history. A model proposes an action with evidence and can recheck once when enabled. Code selects valid history IDs and applies the final policy, which may override the proposal before the router writes the row.</desc>
+      <defs>
+        <marker id="a14-run" class="case-tip run" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" refX="9" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z"/></marker>
+        <marker id="a14-tool" class="case-tip tool" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" refX="9" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z"/></marker>
+        <marker id="a14-loop" class="case-tip loop" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" refX="9" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z"/></marker>
+      </defs>
+      <path class="case-edge run" d="M154 133 H188" marker-end="url(#a14-run)"/>
+      <path class="case-edge run" d="M347 133 H382" marker-end="url(#a14-run)"/>
+      <path class="case-edge run" d="M534 133 H570" marker-end="url(#a14-run)"/>
+      <path class="case-edge run" d="M715 133 H752" marker-end="url(#a14-run)"/>
+      <path class="case-edge run" d="M904 133 H940" marker-end="url(#a14-run)"/>
+      <path class="case-edge tool" d="M267 99 V45 H828 V99" marker-end="url(#a14-tool)"/>
+      <path class="case-edge loop" d="M601 167 V221 Q601 235 615 235 H670 Q684 235 684 221 V167" marker-end="url(#a14-loop)"/>
+      <g class="case-node data">
+        <rect x="12" y="99" width="142" height="68" rx="10"/>
+        <text x="83" y="131" class="case-node-title">Message</text>
+        <text x="83" y="154" class="case-node-sub">Text, image or voice</text>
+      </g>
+      <g class="case-node code">
+        <rect x="188" y="99" width="159" height="68" rx="10"/>
+        <text x="267.5" y="131" class="case-node-title">Media + risk scan</text>
+        <text x="267.5" y="154" class="case-node-sub">Extract text and flags</text>
+      </g>
+      <g class="case-node data">
+        <rect x="382" y="99" width="152" height="68" rx="10"/>
+        <text x="458" y="131" class="case-node-title">History search</text>
+        <text x="458" y="154" class="case-node-sub">Retrieve relevant IDs</text>
+      </g>
+      <g class="case-node model">
+        <rect x="570" y="99" width="145" height="68" rx="10"/>
+        <text x="642.5" y="131" class="case-node-title">Routing model</text>
+        <text x="642.5" y="154" class="case-node-sub">Action + evidence</text>
+      </g>
+      <g class="case-node gate">
+        <rect x="752" y="99" width="152" height="68" rx="10"/>
+        <text x="828" y="131" class="case-node-title">Policy merge</text>
+        <text x="828" y="154" class="case-node-sub">Code makes the call</text>
+      </g>
+      <g class="case-node data">
+        <rect x="940" y="99" width="168" height="68" rx="10"/>
+        <text x="1024" y="131" class="case-node-title">Notification row</text>
+        <text x="1024" y="154" class="case-node-sub">Notify · digest · mute</text>
+      </g>
+      <text class="case-edge-label tool" x="548" y="34">Risk flags also go to the policy merge</text>
+      <text class="case-edge-label loop" x="642" y="258">Optional recheck · at most once</text>
+    </svg>
+    <div class="case-legend" aria-label="Diagram key">
+      <span class="model">Model</span><span class="code">Code</span><span class="gate">Decision check</span><span class="data">Data or tools</span><span class="loop">Repeat</span>
+    </div>
+    <div class="so"><b>In practice</b>The model can recommend a notification. A forced safety rule still controls the final action.</div>
+    <nav class="more case-links" aria-label="Case sources"><a class="appx-link" href="https://github.com/interviewstreet/hackerrank-orchestrate-august26/blob/main/problem_statement.md" target="_blank" rel="noopener">Original brief</a><a class="appx-link" href="https://www.hackerrank.com/contests/hackerrank-orchestrate-august26/challenges/message-notification-router/leaderboard" target="_blank" rel="noopener">Leaderboard</a><a class="appx-link" href="https://github.com/trickymind1324/message-notification-router/tree/a698a3bcf8f30f201c7fc25480a7d2b33aac8a91" target="_blank" rel="noopener">Published code</a><a class="appx-link" href="https://www.linkedin.com/posts/mrinal-d-30093134_hackerrank-hackerrankorchestrate-ai-activity-7491816251678289920-vXIt" target="_blank" rel="noopener">Winner’s note: Mrinal Desai</a></nav>
+  </div>
+</section>
+<section class="slide" data-part="6" data-main="false" data-key="a15" id="a15" data-title="Buy or Wait?">
+  <div class="stage">
+    <p class="eyebrow">HackerRank Orchestrate · September 2026<span class="layer l-concept">Source walkthrough</span></p>
+    <h2>Buy or Wait?</h2>
+    <div class="explain two">
+      <div><b>Challenge</b>Recommend how or when a user can afford a purchase while covering essential expenses and keeping their minimum balance.</div>
+      <div><b>Implementation shown</b>Sunny · 1st place<br>Diagram based on the author’s published code.</div>
+    </div>
+    <svg class="case-graph" viewBox="0 0 1120 286" role="img" aria-labelledby="a15-graph-title a15-graph-desc">
+      <title id="a15-graph-title">Implementation architecture</title>
+      <desc id="a15-graph-desc">Account inputs go through a bounded evidence agent that reads receipts and messages. Its structured evidence enters the deterministic decision engine. Code constructs the ledger, simulates ninety days and selects and validates the payment plan.</desc>
+      <defs>
+        <marker id="a15-run" class="case-tip run" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" refX="9" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z"/></marker>
+        <marker id="a15-tool" class="case-tip tool" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" refX="9" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z"/></marker>
+        <marker id="a15-loop" class="case-tip loop" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" refX="9" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z"/></marker>
+      </defs>
+      <rect class="case-area" x="430" y="65" width="681" height="121" rx="12"/>
+      <text class="case-area-label" x="447" y="90">Deterministic decision engine</text>
+      <path class="case-edge run" d="M160 137 H207" marker-end="url(#a15-run)"/>
+      <path class="case-edge run" d="M391 137 H445" marker-end="url(#a15-run)"/>
+      <path class="case-edge run" d="M605 137 H646" marker-end="url(#a15-run)"/>
+      <path class="case-edge run" d="M829 137 H875" marker-end="url(#a15-run)"/>
+      <path class="case-edge tool" d="M240 171 V214" marker-end="url(#a15-tool)"/>
+      <path class="case-edge loop" d="M359 214 V171" marker-end="url(#a15-loop)"/>
+      <g class="case-node data">
+        <rect x="12" y="103" width="148" height="68" rx="10"/>
+        <text x="86" y="135" class="case-node-title">Account inputs</text>
+        <text x="86" y="158" class="case-node-sub">Events and options</text>
+      </g>
+      <g class="case-node model">
+        <rect x="207" y="103" width="184" height="68" rx="10"/>
+        <text x="299" y="135" class="case-node-title">Evidence agent</text>
+        <text x="299" y="158" class="case-node-sub">Extract missing facts</text>
+      </g>
+      <g class="case-node code">
+        <rect x="445" y="103" width="160" height="68" rx="10"/>
+        <text x="525" y="135" class="case-node-title">Build the ledger</text>
+        <text x="525" y="158" class="case-node-sub">Apply dated evidence</text>
+      </g>
+      <g class="case-node code">
+        <rect x="646" y="103" width="183" height="68" rx="10"/>
+        <text x="737.5" y="135" class="case-node-title">90-day simulation</text>
+        <text x="737.5" y="158" class="case-node-sub">Check the balance floor</text>
+      </g>
+      <g class="case-node gate">
+        <rect x="875" y="103" width="222" height="68" rx="10"/>
+        <text x="986" y="135" class="case-node-title">Choose a payment plan</text>
+        <text x="986" y="158" class="case-node-sub">Rank and validate options</text>
+      </g>
+      <g class="case-node data">
+        <rect x="183" y="214" width="233" height="61" rx="10"/>
+        <text x="299.5" y="242.5" class="case-node-title">Read-only evidence tools</text>
+        <text x="299.5" y="265.5" class="case-node-sub">Receipts · messages</text>
+      </g>
+      <text class="case-edge-label tool" x="176" y="198">Call tool</text>
+      <text class="case-edge-label loop" x="499" y="198">Result → next turn</text>
+    </svg>
+    <div class="case-legend" aria-label="Diagram key">
+      <span class="model">Model</span><span class="code">Code</span><span class="gate">Decision check</span><span class="data">Data or tools</span><span class="loop">Repeat</span>
+    </div>
+    <div class="so"><b>In practice</b>Use the model to update the evidence. Test the affordability calculation separately as ordinary code.</div>
+    <nav class="more case-links" aria-label="Case sources"><a class="appx-link" href="https://github.com/interviewstreet/hackerrank-orchestrate-september26/blob/main/problem_statement.md" target="_blank" rel="noopener">Original brief</a><a class="appx-link" href="https://www.hackerrank.com/contests/hackerrank-orchestrate-september26/challenges/buy-or-wait/leaderboard" target="_blank" rel="noopener">Leaderboard</a><a class="appx-link" href="https://github.com/trickymind1324/personal-finance-agent" target="_blank" rel="noopener">Published code</a><a class="appx-link" href="https://github.com/trickymind1324/personal-finance-agent#why-its-interesting" target="_blank" rel="noopener">Author’s notes</a></nav>
+  </div>
+</section>
+<section class="slide" data-part="6" data-main="false" data-key="a16" id="a16" data-title="Ghost Data Still Exists">
+  <div class="stage">
+    <p class="eyebrow">HackerRank Orchestrate · October 2026<span class="layer l-concept">Source walkthrough</span></p>
+    <h2>Ghost Data Still Exists</h2>
+    <div class="explain two">
+      <div><b>Challenge</b>Audit a deletion request at a specific time. Return a status and an ordered list of findings, fixes and checks when applicable.</div>
+      <div><b>Implementation shown</b>G. Karthik Koundinya · 1st place<br>Diagram based on the author’s published code.</div>
+    </div>
+    <svg class="case-graph" viewBox="0 0 1120 286" role="img" aria-labelledby="a16-graph-title a16-graph-desc">
+      <title id="a16-graph-title">Implementation architecture</title>
+      <desc id="a16-graph-desc">Evidence is reconstructed at the audit cutoff. A model investigates with read-only tools and proposes a plan; an independent engine supplies the reference plan. The gate compares both. A mismatch can return to the model twice. After the third rejection the output uses the engine plan.</desc>
+      <defs>
+        <marker id="a16-run" class="case-tip run" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" refX="9" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z"/></marker>
+        <marker id="a16-tool" class="case-tip tool" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" refX="9" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z"/></marker>
+        <marker id="a16-loop" class="case-tip loop" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" refX="9" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z"/></marker>
+      </defs>
+      <path class="case-edge run" d="M193 138 H228 V110 H275" marker-end="url(#a16-run)"/>
+      <path class="case-edge run" d="M193 138 H228 V232 H275" marker-end="url(#a16-run)"/>
+      <path class="case-edge run" d="M509 110 H620 V127 H675" marker-end="url(#a16-run)"/>
+      <path class="case-edge run" d="M509 232 H620 V149 H675" marker-end="url(#a16-run)"/>
+      <path class="case-edge run" d="M866 138 H932" marker-end="url(#a16-run)"/>
+      <path class="case-edge loop" d="M770 103 V32 H392 V75" marker-end="url(#a16-loop)"/>
+      <g class="case-node code">
+        <rect x="12" y="103" width="181" height="70" rx="10"/>
+        <text x="102.5" y="136" class="case-node-title">State at cutoff</text>
+        <text x="102.5" y="159" class="case-node-sub">Identity + data evidence</text>
+      </g>
+      <g class="case-node model">
+        <rect x="275" y="75" width="234" height="70" rx="10"/>
+        <text x="392" y="108" class="case-node-title">Investigation agent</text>
+        <text x="392" y="131" class="case-node-sub">Read-only tools · propose plan</text>
+      </g>
+      <g class="case-node code">
+        <rect x="275" y="197" width="234" height="70" rx="10"/>
+        <text x="392" y="230" class="case-node-title">Independent engine</text>
+        <text x="392" y="253" class="case-node-sub">Compute a reference plan</text>
+      </g>
+      <g class="case-node gate">
+        <rect x="675" y="103" width="191" height="70" rx="10"/>
+        <text x="770.5" y="136" class="case-node-title">Compare both plans</text>
+        <text x="770.5" y="159" class="case-node-sub">Gate accepts or rejects</text>
+      </g>
+      <g class="case-node data">
+        <rect x="932" y="103" width="175" height="70" rx="10"/>
+        <text x="1019.5" y="136" class="case-node-title">Audit result</text>
+        <text x="1019.5" y="159" class="case-node-sub">Checked plan or fallback</text>
+      </g>
+      <text class="case-edge-label run" x="570" y="97">Proposal</text>
+      <text class="case-edge-label run" x="568" y="218">Reference</text>
+      <text class="case-edge-label loop" x="581" y="23">Mismatch → up to two revisions</text>
+      <text class="case-edge-label run" x="949" y="199">After third rejection: use engine plan</text>
+    </svg>
+    <div class="case-legend" aria-label="Diagram key">
+      <span class="model">Model</span><span class="code">Code</span><span class="gate">Decision check</span><span class="data">Data or tools</span><span class="loop">Repeat</span>
+    </div>
+    <div class="so"><b>In practice</b>Compare the proposal against an independently computed plan. Keep the audit separate from executing deletion.</div>
+    <nav class="more case-links" aria-label="Case sources"><a class="appx-link" href="https://github.com/interviewstreet/hackerrank-orchestrate-october26/blob/main/problem_statement.md" target="_blank" rel="noopener">Original brief</a><a class="appx-link" href="https://www.hackerrank.com/contests/hackerrank-orchestrate-october26/challenges/ghost-data-still-exists/leaderboard" target="_blank" rel="noopener">Leaderboard</a><a class="appx-link" href="https://github.com/G26karthik/ghost-data-still-exists" target="_blank" rel="noopener">Published code</a><a class="appx-link" href="https://github.com/G26karthik/ghost-data-still-exists#what-failed-first" target="_blank" rel="noopener">Author’s notes</a></nav>
+  </div>
+</section>
+
+</main>
+
+<footer class="bottom">
+  <span class="keys">← → slides · 1–9 details · T theme · F full screen</span>
+  <div class="nav">
+    <button class="btn" id="prevBtn" aria-label="Previous slide">←</button>
+    <span class="counter" id="counter"></span>
+    <button class="btn" id="nextBtn" aria-label="Next slide">→</button>
+  </div>
+  <!-- Route note, shown only when the deck has an appendix. -->
+  <span id="modeNote" data-route="50-minute route" data-appendix="Appendix · reference slides"></span>
+</footer>
+
+<dialog id="modal"><div class="dh"><h3 id="modalTitle"></h3><button class="btn" id="modalClose">Close<kbd>Esc</kbd></button></div><div class="db" id="modalBody"></div></dialog>
+
+
+<!-- ============ DETAILS (opened by data-detail="<id>") ============ -->
+
+<template id="d-demo1" data-title="Demo 1: the tickets, the real output and the fallback">
+  <h4>Direct commands from anywhere in this repository</h4>
+  <pre class="code"><code>M4_ROOT="$(git rev-parse --show-toplevel)"
+M4_PY="$M4_ROOT/../Smart-Technical-Support/agent_v3/.venv/bin/python"
+M4_DEMO="$M4_ROOT/m4-ilya/demo/01-three-routers"
+
+"$M4_PY" "$M4_DEMO/routers.py" rule
+"$M4_PY" "$M4_DEMO/routers.py" classifier
+"$M4_PY" "$M4_DEMO/routers.py" supervisor
+"$M4_PY" "$M4_DEMO/routers.py" fanout
+"$M4_PY" "$M4_DEMO/routers.py" fanout --no-reducer</code></pre>
+  <p>The classifier and supervisor steps need the API key. The rule and both fan-out steps run offline.</p>
+  <p>One toy graph with scripted Classifier, Operator and Fact-checker nodes (no model inside them), so only the router differs between runs. Code: <code>m4-ilya/demo/01-three-routers/routers.py</code>; run on <code>langgraph</code> 1.2.15 and <code>gpt-4o-mini</code>, 26.11.2026.</p>
+  <table>
+    <tr><th>Ticket</th><th>What it is</th><th>Expected route</th></tr>
+    <tr><td>t1</td><td>a how-to question; the first draft is accepted</td><td>Classifier › Operator › Fact-checker › submit</td></tr>
+    <tr><td>t2</td><td>the Fact-checker disputes the first draft once</td><td>Classifier › Operator › Fact-checker › Operator › Fact-checker › submit</td></tr>
+    <tr><td>t3</td><td>the double charge: a refund is decided by a human</td><td>Classifier › human (escalated, no draft)</td></tr>
+  </table>
+  <h4>What differs between the runs</h4>
+  <ul>
+    <li><b>rule</b>: conditional edges on scripted <code>classification</code>, <code>review.verdict</code> and <code>revisions</code>; 0 LLM calls for routing</li>
+    <li><b>classifier</b>: one <code>gpt-4o-mini</code> call classifies the request and <code>Command</code> picks the first hop; the loop runs on edges. 3 calls</li>
+    <li><b>supervisor</b>: a model with the tools <code>ask_classifier</code>, <code>ask_operator</code>, <code>ask_factchecker</code>, <code>submit</code>, <code>escalate</code> decides every turn. 4 + 6 + 2 = 12 calls, the same in three runs out of three</li>
+    <li><b>fanout</b>: three <code>verify</code> tasks of 0.5 s each finish together in superstep 2; with <code>--no-reducer</code>: <code>InvalidUpdateError: At key 'results': Can receive only one value per step.</code></li>
+  </ul>
+  <p class="muted">The recorded routes agree on the three scripted cases. The rule already has a category; the classifier spends a call to infer it. Fallback: the recorded output of every run in <code>demo/01-three-routers/recorded/</code>.</p>
+</template>
+
+<template id="d-m4-homework" data-title="Homework 4 requirements and submission checklist">
+  <table class="compact">
+      <tr><th></th><th>Normal</th><th>Advanced</th></tr>
+      <tr><td><b>Agents in one graph</b></td><td>2, state schema in report.md before the node code</td><td>3, one of them a subgraph with its own schema</td></tr>
+      <tr><td><b>Coordination</b></td><td>manual supervisor or routing by state; show the branch taken and why</td><td>+ why the other variant did not fit</td></tr>
+      <tr><td><b>Rework loop</b></td><td>at least one, own exit, lowered <code>recursion_limit</code></td><td>a run with 2+ revisions; show what the objections changed</td></tr>
+      <tr><td><b>Checkpointer and retries</b></td><td><code>SqliteSaver</code>, an interrupted run resumed; name the retry values in force</td><td>+ finished nodes not re-run; explain client <code>max_retries</code> and what a node retry repeats</td></tr>
+      <tr><td><b>Isolation</b></td><td>one node run alone</td><td>every node</td></tr>
+      <tr><td><b>Against n8n</b></td><td>5 paired requests with the same model; input/output tokens, cost, latency, calls, quality; means and 2 n8n trade-offs</td><td>+ min and max; all 4 rows</td></tr>
+    </table>
+  <p class="hwline"><b>Homework:</b> hand in graph code, pinned requirements, README with the run and resume commands, report.md, 3 route logs including a differing path, a resume log and process-log.md.</p>
+</template>
+
+<template id="d-m4-roles" data-title="What each role does in the support graph">
+  <p>We define the roles. LangGraph runs the nodes and manages shared state. Roles can share a model and use different prompts and tools.</p>
+  <table class="compact">
+    <thead><tr><th>Role</th><th>Job</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Supervisor</th><td>Chooses the next step allowed by the code.</td></tr>
+      <tr><th scope="row">Classifier</th><td>Reads the ticket via MCP and sets category, priority, and confidence.</td></tr>
+      <tr><th scope="row">Operator</th><td>Searches the knowledge base and drafts a reply or recommends escalation.</td></tr>
+      <tr><th scope="row">Fact-checker</th><td>Checks claims against sources in a subgraph and returns <code>accept</code> or <code>revise</code>.</td></tr>
+    </tbody>
+  </table>
+  <p><code>operator</code> runs an agent, <code>approval</code> waits for a human, and <code>submit</code> writes the result. All three are nodes.</p>
+</template>
+
+<template id="d-m3-m5" data-title="How the support system evolves from M3 to M5">
+  <table class="compact">
+    <thead><tr><th>Module</th><th>What question does it answer?</th><th>What the project adds</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">M3</th><td>How do we see what one agent is doing, know when it should stop, and resume it?</td><td>One Operator in <code>agent_v2/</code>, an agent–tool loop, a memory window, a checkpoint, and an approval pause before writing.</td></tr>
+      <tr><th scope="row">M4</th><td>Who should take the next step when several roles work on the same ticket?</td><td>A graph in <code>agent_v3/</code>, a Supervisor, Classifier, Operator, and Fact-checker with its own subgraph, plus a revision loop.</td></tr>
+      <tr><th scope="row">M5</th><td>What happens if the process crashes during a check or just after a write? How much does the agent logic depend on LangGraph?</td><td>A <code>support_core/</code> package, a LangGraph adapter, a log of individual calls, and an idempotency key for writes.</td></tr>
+    </tbody>
+  </table>
+</template>
+
+<template id="d-qa" data-title="Questions people often ask">
+  <h4>Is a linear graph with one loop-back acceptable for homework 4?</h4>
+  <p>A state-driven loop can demonstrate a real branch. Name the input condition, show the taken transition and explain the stop. Use the released assignment to confirm the formal acceptance criteria.</p>
+  <h4>Supervisor or router: which one do reviewers prefer?</h4>
+  <p>Both a manual supervisor and routing by state are valid starting points. Choose by what the decision needs and show the route, the stop reason and the loop exit.</p>
+  <h4>Should the supervisor see the full draft?</h4>
+  <p>No. It reads a short summary and the name of the field that holds the full text (the artifact pattern). Otherwise every turn re-reads every result, and the cost grows with each round.</p>
+  <h4>Why did my cost come out lower than expected?</h4>
+  <p>Check two things: whether the sum came from the final state (it misses the workers' calls), and whether cached input tokens were priced at the cached rate.</p>
+  <h4>Do I need A2A for the homework?</h4>
+  <p>No. Inside one graph you own, the agents share state. A2A matters when another team's agent sits behind a network boundary.</p>
+</template>
+
+<script>
+(function(){
+  const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+  const all=$$(".slide"), appx=$("#appxBtn"), note=$("#modeNote");
+  const keyOf=s=>s.dataset.key||s.id||"";
+  const isAppx=s=>s.dataset.main==="false";
+  const hasAppx=all.some(isAppx);
+  // The lecture route is every slide without data-main="false"; the Appendix button shows the rest.
+  let mode="main", shown=[], parts=[], i=0, back="";
+
+  function rebuild(key){
+    shown=all.filter(s=>isAppx(s)===(mode==="appx"));
+    parts=[];
+    shown.forEach((s,k)=>{ if(s.classList.contains("divider")) parts.push({p:+s.dataset.part,label:s.dataset.label,at:k,a:isAppx(s)}); });
+    // Each lecture part tab lists the code levels its slides use, in order of first use, read from the eyebrow
+    // layer labels (data-short, else the text). Concept labels add nothing; a deck without labels shows none.
+    const levels=(p,n)=>{ const seen=new Map(), end=n+1<parts.length?parts[n+1].at:shown.length;
+      shown.slice(p.at,end).forEach(s=>s.querySelectorAll(".eyebrow .layer:not(.l-concept)").forEach(l=>{
+        const c=[...l.classList].find(x=>x.startsWith("l-")); if(c&&!seen.has(c)) seen.set(c,l.dataset.short||l.textContent); }));
+      return p.a||!seen.size?"":`<span class="lay">${[...seen].map(([c,t])=>`<span class="layer ${c}">${t}</span>`).join("<i>→</i>")}</span>`; };
+    $("#tracker").innerHTML=parts.map((p,n)=>`<button data-part="${p.p}"><b>${p.a?"A":p.p}</b>${p.label}${levels(p,n)}</button>`).join("");
+    $$("#tracker button").forEach(b=>b.onclick=()=>jumpTo(b.dataset.part));
+    if(appx){ appx.hidden=!hasAppx; appx.textContent=mode==="appx"?"Back to the lecture":"Appendix"; appx.classList.toggle("mode-on",mode==="appx"); }
+    if(note) note.textContent=hasAppx?(mode==="appx"?note.dataset.appendix:note.dataset.route)||"":"";
+    const at=shown.findIndex(s=>key&&keyOf(s)===key);
+    show(at<0?0:at);
+  }
+  function jumpTo(p){ const d=parts.find(x=>x.p===+p); if(d) show(d.at); }
+  $$("[data-goto]").forEach(b=>b.onclick=()=>jumpTo(b.dataset.goto));
+  if(appx) appx.onclick=()=>{
+    if(mode==="main"){ back=keyOf(shown[i]); mode="appx"; rebuild(""); }
+    else { mode="main"; rebuild(back||keyOf(all.filter(s=>!isAppx(s)).pop())); }
+  };
+
+  // A code block wider than its column would scroll sideways: shrink its font in small steps until it fits.
+  // Columns stop growing at the stage's max width while the font still grows, so long lines break on big screens.
+  function fitCode(sl){
+    sl.querySelectorAll("pre.code").forEach(p=>{ p.style.fontSize=""; let fs=parseFloat(getComputedStyle(p).fontSize);
+      while(p.scrollWidth>p.clientWidth+1&&fs>10.5){ fs-=.5; p.style.fontSize=fs+"px"; } });
+  }
+  window.fitCode=fitCode;
+  addEventListener("resize",()=>{ if(shown[i]) fitCode(shown[i]); });
+  function show(k){
+    i=Math.max(0,Math.min(shown.length-1,k));
+    const cur=shown[i], p=+cur.dataset.part;
+    all.forEach(s=>s.classList.toggle("on",s===cur));
+    fitCode(cur);
+    $("#counter").textContent=(i+1)+" / "+shown.length;
+    $("#progress").style.width=((i+1)/shown.length*100)+"%";
+    $$("#tracker button").forEach(b=>{ const bp=+b.dataset.part; b.classList.toggle("on",bp===p); b.classList.toggle("done",bp<p); });
+    cur.scrollTop=0;
+    // The hash is the slide key, so links and screenshots survive reordering.
+    const h="#"+(keyOf(cur)||(i+1));
+    if(location.hash!==h) history.replaceState(null,"",h);
+  }
+  function go(d){ show(i+d); }
+
+  function openDetail(id){
+    const tpl=document.getElementById(id); if(!tpl) return;
+    $("#modalTitle").textContent=tpl.dataset.title||"";
+    const body=$("#modalBody"); body.innerHTML=""; body.appendChild(tpl.content.cloneNode(true));
+    const m=$("#modal"); if(typeof m.showModal==="function") m.showModal(); else m.setAttribute("open","");
+  }
+  function closeModal(){ const m=$("#modal"); if(m.open){ if(typeof m.close==="function") m.close(); else m.removeAttribute("open"); } }
+
+  document.addEventListener("click",e=>{
+    const b=e.target.closest("[data-detail]"); if(b){ openDetail(b.dataset.detail); return; }
+    const o=e.target.closest("[data-open]"); if(o){ window.open(o.dataset.open,"_blank","noopener"); }
+  });
+  $("#modalClose").onclick=closeModal;
+  $("#modal").addEventListener("click",e=>{ if(e.target.id==="modal") closeModal(); });
+  $("#prevBtn").onclick=()=>go(-1);
+  $("#nextBtn").onclick=()=>go(1);
+
+  function toggleTheme(){ const r=document.documentElement; const dark=r.dataset.theme?r.dataset.theme==="dark":matchMedia("(prefers-color-scheme: dark)").matches; r.dataset.theme=dark?"light":"dark"; try{localStorage.setItem("deck-theme",r.dataset.theme)}catch(e){} }
+  $("#themeBtn").onclick=toggleTheme;
+
+  document.addEventListener("keydown",e=>{
+    if(e.metaKey||e.ctrlKey||e.altKey) return;
+    if($("#modal").open){ if(e.key==="Escape") closeModal(); return; }
+    const k=e.key;
+    if(k==="ArrowRight"||k==="PageDown"||k===" "){ e.preventDefault(); go(1); }
+    else if(k==="ArrowLeft"||k==="PageUp"){ e.preventDefault(); go(-1); }
+    else if(k==="Home"){ show(0); }
+    else if(k==="End"){ show(shown.length-1); }
+    else if(k==="t"||k==="T"){ toggleTheme(); }
+    else if(k==="f"||k==="F"){ if(!document.fullscreenElement) document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen(); else document.exitFullscreen(); }
+    else if(/^[1-9]$/.test(k)){ const btns=shown[i].querySelectorAll(".more button"); const b=btns[+k-1]; if(b) b.click(); }
+  });
+
+  try{ const th=localStorage.getItem("deck-theme"); if(th) document.documentElement.dataset.theme=th; }catch(e){}
+  // #key opens that slide (switching to the appendix if needed); a bare number is a position in the lecture route.
+  function fromHash(){
+    const h=decodeURIComponent(location.hash.slice(1));
+    let el=h&&all.find(s=>keyOf(s)===h);
+    if(!el&&/^\d+$/.test(h)) el=all.filter(s=>!isAppx(s))[+h-1];
+    const m=el&&isAppx(el)?"appx":"main";
+    if(m==="appx"&&mode==="main"&&shown[i]) back=keyOf(shown[i]);
+    if(m!==mode||!shown.length){ mode=m; rebuild(el?keyOf(el):""); }
+    else if(el) show(shown.indexOf(el));
+  }
+  window.addEventListener("hashchange",fromHash);
+  fromHash();
+})();
+</script>
+</body>
+</html>

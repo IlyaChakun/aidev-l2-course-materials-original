@@ -1,0 +1,9 @@
+fan-out, results with the reducer operator.add
+
+  superstep 1: extract  done at 0.0 s
+  superstep 2: verify   done at 0.5 s  extra seats need the Team plan
+  superstep 2: verify   done at 0.5 s  the invitation link is valid for 7 days
+  superstep 2: verify   done at 0.5 s  Starter has 3 seats
+  superstep 3: decide   done at 0.5 s
+
+3 claims checked in 0.5 s (one check takes 0.5 s)
