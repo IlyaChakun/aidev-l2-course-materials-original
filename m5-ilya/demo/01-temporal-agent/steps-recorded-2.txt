@@ -1,0 +1,21 @@
+# Demo 2 from the recorded run r11 (2026-12-03). No server, no key.
+
+# What: events 23-24 of the history: the 3-day timer and the approval.
+# Point: the finance lead's approval (a signal) was recorded by the server at a moment when no worker was alive.
+sed -n '25,26p' recorded/history-r11.txt
+
+# What: events 26-30.
+# Point: the dead worker's task timed out (26); a new worker replayed the history, saw the approval and cancelled the timer (30); update_ticket was scheduled (31 follows).
+sed -n '28,32p' recorded/history-r11.txt
+
+# What: the first write attempt in the activity journal.
+# Point: the worker wrote the ticket and died before reporting: the effect happened, the server never heard back.
+sed -n '9,10p' recorded/journal-r11.txt
+
+# What: the retry on a healthy worker.
+# Point: the server retried (at-least-once); attempt=2 found its own key (workflow id + step name) and skipped the write. The key in our code makes it exactly once.
+sed -n '11,12p' recorded/journal-r11.txt
+
+# What: the outbox and the run's result.
+# Point: one row, one refund, although the write ran twice; the run is COMPLETED.
+sed -n '14,15p' recorded/journal-r11.txt; sed -n '41,43p' recorded/history-r11.txt

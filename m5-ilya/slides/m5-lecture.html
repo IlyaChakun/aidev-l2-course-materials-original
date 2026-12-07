@@ -1,0 +1,1559 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M5 · Stack choice and durable execution</title>
+<style>
+:root{
+  --bg:#f7f6f2; --surface:#ffffff; --surface-2:#f0eee8; --border:#dedad0;
+  --text:#1d1c1a; --muted:#6b675f; --accent:#c4561f; --accent-soft:#f6e3d8;
+  --good:#1f7a4d; --good-bg:#dcf1e4;
+  --bad:#a12a2a; --bad-bg:#f7d6d6;
+  --info:#245ea8; --info-bg:#dce8f7;
+  --ext:#6b3fa0; --ext-bg:#ebdff7;
+  --warn:#8a5a00; --warn-bg:#fbedc9;
+  --shadow:0 1px 2px rgba(0,0,0,.05),0 4px 16px rgba(0,0,0,.05);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#151513; --surface:#1e1d1b; --surface-2:#262522; --border:#38362f;
+    --text:#ecebe6; --muted:#a29e94; --accent:#ef8a55; --accent-soft:#3b261b;
+    --good:#6fd39d; --good-bg:#173326; --bad:#f08a8a; --bad-bg:#3b1818;
+    --info:#8ab6ef; --info-bg:#18273c; --ext:#c3a0ef; --ext-bg:#2b2040;
+    --warn:#f0c25c; --warn-bg:#352a10;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.3);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#151513; --surface:#1e1d1b; --surface-2:#262522; --border:#38362f;
+  --text:#ecebe6; --muted:#a29e94; --accent:#ef8a55; --accent-soft:#3b261b;
+  --good:#6fd39d; --good-bg:#173326; --bad:#f08a8a; --bad-bg:#3b1818;
+  --info:#8ab6ef; --info-bg:#18273c; --ext:#c3a0ef; --ext-bg:#2b2040;
+  --warn:#f0c25c; --warn-bg:#352a10;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.3);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font:18px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+code{font-size:.88em;background:var(--surface-2);padding:.08em .35em;border-radius:4px}
+a{color:var(--accent)}
+button{font:inherit;color:inherit}
+
+/* chrome */
+.top{position:fixed;top:0;left:0;right:0;height:52px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 16px;font-size:13px;color:var(--muted);z-index:5;background:var(--bg);border-bottom:1px solid var(--border)}
+.tracker{display:flex;gap:4px;min-width:0;overflow-x:auto;scrollbar-width:none}
+.tracker::-webkit-scrollbar{display:none}
+.tracker button{border:0;background:transparent;padding:5px 10px;border-radius:999px;cursor:pointer;font-size:13px;color:var(--muted);white-space:nowrap}
+.tracker button b{font-variant-numeric:tabular-nums;margin-right:5px;opacity:.7}
+.tracker button:hover{color:var(--text)}
+.tracker button.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.tracker button.done{color:var(--text)}
+.tracker .lay{margin-left:8px;font-weight:500}
+.tracker .lay .layer{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;letter-spacing:.02em}
+.tracker .lay i{font-style:normal;color:var(--muted);margin:0 3px}
+.controls{display:flex;gap:6px;align-items:center;flex:none}
+.btn{border:1px solid var(--border);background:var(--surface);padding:5px 11px;border-radius:8px;cursor:pointer;font-size:13px;white-space:nowrap;text-decoration:none;color:var(--text)}
+.btn:hover{border-color:var(--accent)}
+.btn kbd{font:11px ui-monospace,monospace;color:var(--muted);margin-left:4px}
+.progress{position:fixed;left:0;top:0;height:3px;background:var(--accent);transition:width .2s;z-index:6}
+
+/* slides */
+.deck{position:fixed;inset:52px 0 40px 0;overflow:hidden}
+.slide{position:absolute;inset:0;display:none;overflow-y:auto;padding:12px 16px 24px}
+.slide.on{display:block}
+.stage{max-width:1120px;min-height:100%;margin:0 auto;display:flex;flex-direction:column;justify-content:center;padding:10px 0}
+.eyebrow{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);font-weight:600;margin:0 0 8px}
+h1{font-size:clamp(30px,5vw,56px);line-height:1.08;letter-spacing:-.02em;margin:0 0 14px}
+h2{font-size:clamp(24px,3.1vw,36px);line-height:1.15;letter-spacing:-.015em;margin:0 0 20px;max-width:1000px}
+h3{margin:0 0 8px;font-size:14px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.lead{font-size:clamp(18px,2vw,23px);color:var(--muted);margin:0 0 18px;max-width:920px}
+.big{font-size:clamp(19px,2.1vw,25px);line-height:1.4;margin:0 0 14px}
+p{margin:0 0 10px}
+ul.points{margin:0 0 8px;padding:0;list-style:none}
+ul.points li{position:relative;padding:6px 0 6px 22px;font-size:clamp(17px,1.8vw,21px)}
+ul.points li:before{content:"";position:absolute;left:2px;top:18px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+ul.points li small{display:block;color:var(--muted);font-size:.8em}
+ol.steps{margin:0;padding:0;list-style:none;counter-reset:st}
+ol.steps li{counter-increment:st;position:relative;padding:6px 0 6px 38px;font-size:clamp(16px,1.7vw,20px)}
+ol.steps li:before{content:counter(st);position:absolute;left:0;top:7px;width:26px;height:26px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center}
+ol.steps li small{display:block;color:var(--muted);font-size:.82em}
+blockquote{margin:6px 0 16px;padding:12px 18px;border-left:4px solid var(--accent);background:var(--surface);border-radius:0 12px 12px 0;box-shadow:var(--shadow);font-size:clamp(18px,1.9vw,23px);line-height:1.4}
+blockquote cite{display:block;margin-top:6px;font-style:normal;font-size:14px;color:var(--muted)}
+blockquote.small{font-size:17px;padding:10px 16px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.cols.wide-l{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+.cols3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.cols4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.cols>*,.cols3>*,.cols4>*{min-width:0}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);padding:14px 16px}
+.card p{margin:0 0 6px;font-size:16px}
+.card p:last-child{margin-bottom:0}
+.card ul{margin:0;padding-left:18px;font-size:16px}
+.card li{margin:4px 0}
+.card.good{border-color:var(--good)}.card.good h3{color:var(--good)}
+.card.bad{border-color:var(--bad)}.card.bad h3{color:var(--bad)}
+.card.accent{border-color:var(--accent)}.card.accent h3{color:var(--accent)}
+/* stat rows inside a card: a big number, a short verdict, a muted detail line */
+.stat{border-left:4px solid var(--border);padding:2px 0 2px 12px;margin:10px 0 14px}
+.stat .n{display:block;font-size:26px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}
+.stat .n small{font-size:15px;font-weight:600;margin-left:6px;color:var(--text)}
+.stat p{font-size:14.5px;color:var(--muted);margin:3px 0 0}
+.stat.good{border-color:var(--good)}.stat.good .n{color:var(--good)}
+.stat.bad{border-color:var(--bad)}.stat.bad .n{color:var(--bad)}
+.card .foot{border-top:1px solid var(--border);padding-top:8px;margin-top:2px;font-size:14.5px}
+.card ul.why-list{font-size:15px}
+.card.tight{padding:8px 12px}.card.tight p{font-size:14.5px;line-height:1.35;margin:0}
+.card ul.why-list li{margin:2px 0 5px}
+.card ul.why-list li span{display:block;font-size:13.5px;line-height:1.3;color:var(--muted)}
+table{border-collapse:collapse;width:100%;font-size:clamp(15px,1.55vw,18px);background:var(--surface);border-radius:12px;overflow:hidden;box-shadow:var(--shadow)}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--border);vertical-align:top}
+th{background:var(--surface-2);font-size:.78em;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+tr:last-child td{border-bottom:0}
+td small{display:block;color:var(--muted);font-size:.85em}
+pre.code{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 15px;font-size:clamp(12.5px,1.25vw,15px);line-height:1.5;overflow-x:auto;margin:0 0 12px;box-shadow:var(--shadow)}
+.k{color:var(--info)}.s{color:var(--good)}.e{color:var(--bad)}.c{color:var(--muted)}
+.pill{display:inline-block;font-size:12px;padding:2px 9px;border-radius:999px;font-weight:600;white-space:nowrap;vertical-align:middle}
+.p-good{background:var(--good-bg);color:var(--good)}.p-bad{background:var(--bad-bg);color:var(--bad)}
+.p-info{background:var(--info-bg);color:var(--info)}.p-ext{background:var(--ext-bg);color:var(--ext)}
+.p-warn{background:var(--warn-bg);color:var(--warn)}.p-mute{background:var(--surface-2);color:var(--muted)}
+/* Layer labels: the code level a slide works at, inside the eyebrow. Colour slots, not names: l-concept (no code level,
+   never shown in the tracker), l-n8n (no-code canvas), l-sdk (raw model API, hand-written code), l-graph (a framework). */
+.eyebrow .layer{display:inline-block;margin-left:10px;font-size:11px;padding:1px 8px;border-radius:999px;letter-spacing:.03em;vertical-align:1px}
+.l-concept{background:var(--surface-2);color:var(--muted)}.l-n8n{background:var(--warn-bg);color:var(--warn)}
+.l-sdk{background:var(--info-bg);color:var(--info)}.l-graph{background:var(--ext-bg);color:var(--ext)}
+.more{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.more button{border:1px dashed var(--border);background:transparent;color:var(--muted);padding:5px 12px;border-radius:999px;cursor:pointer;font-size:14px}
+.more button:hover{border-color:var(--accent);color:var(--accent)}
+.more button:before{content:"+ "}
+.more button.link:before{content:"↗ "}
+.muted{color:var(--muted)}
+.so{margin-top:18px;padding:10px 16px;border-radius:10px;background:var(--accent-soft);font-size:clamp(16px,1.6vw,19px)}
+.so b{color:var(--accent);text-transform:uppercase;font-size:12px;letter-spacing:.06em;margin-right:8px}
+.demo-tag{align-self:flex-start;display:inline-block;background:var(--accent);color:#fff;border-radius:8px;padding:3px 10px;font-size:13px;font-weight:700;letter-spacing:.04em;margin-bottom:10px}
+
+/* title + agenda */
+.title-slide h1{font-size:clamp(36px,6vw,72px)}
+.ideas{margin-top:22px;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.ideas div{border-top:2px solid var(--accent);padding-top:8px;font-size:16px;color:var(--muted)}
+.ideas div b{display:block;color:var(--text);font-size:13px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px}
+.agenda{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.agenda button{text-align:left;background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);padding:16px;cursor:pointer;display:flex;gap:14px;align-items:flex-start}
+.agenda button:hover{border-color:var(--accent)}
+.agenda .n{font-size:30px;font-weight:700;color:var(--accent);line-height:1;font-variant-numeric:tabular-nums}
+.agenda .t{display:block;font-weight:700;font-size:18px;margin-bottom:3px}
+.agenda .d{display:block;font-size:15px;color:var(--muted)}
+
+/* section divider */
+.divider .num{font-size:clamp(64px,10vw,120px);font-weight:800;line-height:.9;color:var(--accent);letter-spacing:-.04em;margin-bottom:10px}
+.divider h1{max-width:900px}
+.divider .inpart{margin-top:10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;max-width:1100px}
+.divider .inpart div{border-left:3px solid var(--accent);padding:4px 0 4px 12px;font-size:18px}
+.divider .inpart div small{display:block;color:var(--muted);font-size:14px}
+.divider blockquote{margin-top:28px;max-width:900px}
+
+/* optional components from M1 (keep if useful, delete if not):
+   history rail (.mrail, 5 columns = 5 revisions), why box, change list (ul.chg),
+   problem -> answer table (table.path), census numbers (.census), error anatomy (.anat),
+   before/after diagram size (svg.gw) */
+/* history */
+.mrail{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:0 0 14px;position:relative}
+.mrail:before{content:"";position:absolute;left:10%;right:10%;top:6px;height:2px;background:var(--border)}
+.mrail div{position:relative;text-align:center;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.mrail i{display:block;width:14px;height:14px;border-radius:50%;margin:0 auto 4px;background:var(--surface);border:2px solid var(--border)}
+.mrail .past i{border-color:var(--accent)}
+.mrail .on i{background:var(--accent);border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.mrail .on{color:var(--text);font-weight:700}
+.why{background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:10px 16px;margin:0 0 14px;font-size:clamp(16px,1.65vw,19px)}
+.lbl{display:inline-block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);margin-right:8px}
+ul.chg{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+ul.chg li{display:grid;grid-template-columns:104px minmax(0,1fr);gap:12px;align-items:start;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:9px 12px}
+ul.chg li .pill{justify-self:start;margin-top:3px}
+ul.chg li b{font-size:clamp(15px,1.6vw,18px)}
+ul.chg li span.ref{font-size:12px;color:var(--muted);margin-left:6px;white-space:nowrap}
+ul.chg li p{margin:2px 0 0;font-size:clamp(14px,1.45vw,16px);color:var(--muted)}
+.hwline{margin:12px 0 0;font-size:16px;padding:8px 14px;border:1px dashed var(--border);border-radius:10px}
+.hwline b{color:var(--accent)}
+table.path td:first-child{white-space:nowrap}
+table.path td:first-child b{display:block;font-variant-numeric:tabular-nums}
+table.path td.arrow{color:var(--accent);font-weight:700;padding-left:0;padding-right:0}
+.census{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-items:baseline}
+.census .v{font-size:28px;font-weight:800;color:var(--accent);font-variant-numeric:tabular-nums;text-align:right}
+.census .d{font-size:15px;color:var(--muted)}
+
+/* demos */
+.demo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.demo-grid>*{min-width:0}
+.prompt{font-size:clamp(17px,1.8vw,21px);background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px 16px;margin:0 0 14px}
+.prompt b{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em;display:block}
+
+/* error anatomy */
+.anat{display:grid;gap:8px}
+.anat div{display:grid;grid-template-columns:190px minmax(0,1fr);gap:10px;font-size:16px;align-items:baseline}
+.anat code{justify-self:start}
+
+/* checklist */
+ul.check{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 18px}
+ul.check li{position:relative;padding:9px 12px 9px 40px;background:var(--surface);border:1px solid var(--border);border-radius:10px;font-size:clamp(15px,1.55vw,17px)}
+ul.check li:before{content:"";position:absolute;left:13px;top:12px;width:16px;height:16px;border:2px solid var(--accent);border-radius:4px}
+ul.check li small{display:block;color:var(--muted);font-size:.85em}
+
+/* diagram */
+svg.nm{width:100%;height:auto;max-height:40vh}
+svg.nm .ln{stroke:var(--border);stroke-width:2}
+svg.nm .hub{fill:var(--accent-soft);stroke:var(--accent);stroke-width:2}
+svg.nm .nd{fill:var(--surface);stroke:var(--muted);stroke-width:2}
+svg.nm text{fill:var(--text);font:600 15px -apple-system,BlinkMacSystemFont,sans-serif}
+svg.nm .lbl2{fill:var(--muted);font-weight:400;font-size:14px}
+svg.nm .sm{font-size:13px;font-weight:500}
+svg.nm .bad{fill:var(--bad);font-size:14px}
+svg.nm .good{fill:var(--good);font-size:14px}
+svg.gw{max-height:32vh;margin-bottom:12px}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:4px 0 18px;font-size:clamp(15px,1.7vw,19px)}
+.flow .box{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 14px;box-shadow:var(--shadow)}
+.flow .box.hl{border-color:var(--accent);background:var(--accent-soft)}
+.flow .box small{display:block;color:var(--muted);font-size:13px}
+.flow .arr{color:var(--muted)}
+/* Replay timeline (s17): phase headers over four step cards, each with its outcome on replay */
+.rp{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 12px;margin:4px 0 12px;font-size:clamp(14px,1.55vw,18px)}
+.rp .ph{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);border-bottom:2px solid var(--border);padding-bottom:4px}
+.rp .ph.before{color:var(--good);border-color:var(--good)}.rp .ph.kill{color:var(--bad);border-color:var(--bad)}
+.rp .ph.after{grid-column:3/5}
+.rp .st{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px 12px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:6px}
+.rp .st.bad{border-color:var(--bad)}
+.rp .st .ev{color:var(--muted);font-size:12.5px}
+.rp .st .out{border-radius:8px;padding:6px 9px;font-size:.86em;margin-top:auto}
+.rp .out.good{background:var(--good-bg);color:var(--good)}.rp .out.warn{background:var(--warn-bg);color:var(--warn)}.rp .out.mute{background:var(--surface-2);color:var(--muted)}
+
+/* watch list */
+.talks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.talk{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 14px}
+.talk .tt{font-weight:700;font-size:16px}
+.talk .tt a{color:var(--text);text-decoration:none;border-bottom:1px solid var(--border)}
+.talk .tt a:hover{border-color:var(--accent)}
+.talk .who{font-size:13px;color:var(--muted);margin:2px 0 6px}
+.talk .why2{font-size:14px;margin:0 0 8px}
+.talk .mo{display:flex;flex-wrap:wrap;gap:5px}
+.talk .mo a{font-size:12.5px;text-decoration:none;border:1px solid var(--border);border-radius:999px;padding:2px 9px;color:var(--text)}
+.talk .mo a b{color:var(--accent);font-variant-numeric:tabular-nums;margin-right:4px}
+.talk .mo a:hover{border-color:var(--accent)}
+
+/* bottom bar */
+.bottom{position:fixed;left:0;right:0;bottom:0;height:40px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 16px;font-size:13px;color:var(--muted);border-top:1px solid var(--border);background:var(--bg);z-index:8}
+.bottom .nav{display:flex;gap:6px;align-items:center}
+.counter{font-variant-numeric:tabular-nums;min-width:56px;text-align:center}
+
+/* modal */
+dialog{border:1px solid var(--border);border-radius:16px;background:var(--surface);color:var(--text);padding:0;width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 64px);box-shadow:0 20px 60px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog .dh{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--surface)}
+dialog .dh h3{margin:0;font-size:18px;text-transform:none;letter-spacing:0;color:var(--text)}
+dialog .db{padding:16px 20px 22px;font-size:16px;overflow-y:auto}
+dialog .db p{margin:0 0 10px}
+dialog .db ul,dialog .db ol{margin:0 0 10px;padding-left:22px}
+dialog .db li{margin:3px 0}
+dialog .db table{font-size:15px;box-shadow:none;border:1px solid var(--border);margin-bottom:12px}
+dialog .db blockquote{font-size:16px;box-shadow:none;border:1px solid var(--border);border-left:4px solid var(--accent)}
+dialog .db pre.code{font-size:13.5px;box-shadow:none}
+dialog .db h4{margin:16px 0 6px;font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+
+@media (max-width:860px){
+  body{font-size:16px}
+  .cols,.cols.wide-l,.cols3,.cols4,.agenda,.demo-grid,.talks,ul.check{grid-template-columns:minmax(0,1fr)}
+  .top .btn kbd,.bottom .keys{display:none}
+  table{display:block;overflow-x:auto}
+  .hide-sm{display:none}
+  ul.chg li{grid-template-columns:minmax(0,1fr)}
+  .anat div{grid-template-columns:minmax(0,1fr)}
+  .mrail div span{display:none}
+}
+@media (max-height:820px) and (min-width:861px){
+  .top{height:44px}.deck{inset:44px 0 34px 0}.bottom{height:34px}
+  .stage{padding:4px 0}
+  h2{font-size:clamp(22px,2.6vw,30px);margin-bottom:12px}
+  .eyebrow{margin-bottom:4px}
+  .mrail{margin-bottom:8px}
+  .why{padding:7px 14px;margin-bottom:10px;font-size:16px}
+  ul.chg{gap:6px} ul.chg li{padding:6px 12px}
+  ul.chg li b{font-size:16px} ul.chg li p{font-size:14px}
+  .hwline{margin-top:8px;padding:6px 12px;font-size:15px}
+  .so{margin-top:12px;padding:8px 14px;font-size:16px}
+  .more{margin-top:10px}
+  th,td{padding:7px 12px}
+  table{font-size:15px}
+  blockquote{padding:9px 16px;margin-bottom:12px;font-size:19px}
+  blockquote.small{font-size:16px}
+  .big{font-size:20px}
+  ul.points li{padding:4px 0 4px 22px;font-size:18px} ul.points li:before{top:15px}
+  ol.steps li{font-size:17px;padding:4px 0 4px 38px} ol.steps li:before{top:4px}
+  .card{padding:11px 14px}
+  pre.code{padding:9px 13px;font-size:13px}
+  svg.nm{max-height:34vh}
+  svg.gw{max-height:29vh;margin-bottom:8px}
+  .divider .num{font-size:72px}
+  .talk{padding:9px 12px}.talk .why2{margin-bottom:5px}
+}
+@media (max-height:740px) and (min-width:861px){
+  .mrail span{display:none} .mrail{margin-bottom:4px}
+  h2{font-size:24px;margin-bottom:10px}
+  ul.chg li p{font-size:13.5px}
+  .talks{gap:8px} .talk .mo a{padding:1px 8px}
+  .hwline{margin-top:6px;padding:4px 12px} .more{margin-top:6px} svg.gw{max-height:28vh;margin-bottom:6px} ul.chg{gap:4px} ul.chg li{padding:5px 12px}
+}
+/* Rich format (M2, M3): a Problem / Fix / Result row under the title, a source line under the evidence,
+   one Watch out or Terms line at the bottom. See deck-canon.md, "The rich format". */
+.explain{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.explain.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.explain>div{border-left:3px solid var(--accent);background:var(--surface-2);border-radius:0 8px 8px 0;padding:6px 10px;font-size:14.5px;line-height:1.35}
+.explain b{display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);margin-bottom:2px}
+.watch{display:flex;flex-wrap:wrap;gap:4px 18px;margin:10px 0 0;padding-top:7px;border-top:1px solid var(--border);font-size:13.5px;line-height:1.4;color:var(--muted)}
+.watch b{color:var(--text);font-weight:650;margin-right:4px}
+.src{font-size:13px;color:var(--muted);margin:10px 0 0;line-height:1.4}
+.src b{font-weight:600;color:var(--text)}
+table.compact td,table.compact th{padding:6px 10px}
+table.compact td{font-size:.92em}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+tr.hl td{background:var(--accent-soft)}
+pre.code.sm{font-size:clamp(11.5px,1.1vw,13.5px);line-height:1.45}
+svg.nm .ah{fill:var(--muted)}
+svg.nm .dash{stroke-dasharray:6 5}
+svg.nm .tiny{font-size:12px;font-weight:500}
+svg.nm .acc{fill:var(--accent)}
+svg.nm .goodbox{fill:var(--good-bg);stroke:var(--good);stroke-width:2}
+svg.nm .badbox{fill:var(--bad-bg);stroke:var(--bad);stroke-width:2}
+svg.nm .zone{fill:none;stroke:var(--accent);stroke-width:2;stroke-dasharray:7 5}
+/* Appendix mode: slides with data-main="false" sit behind the Appendix button. */
+[hidden]{display:none!important}
+.mode-on{background:var(--accent-soft)!important;color:var(--accent)!important;border-color:var(--accent)!important}
+.slide[data-main="false"] .eyebrow:after{content:"  ·  Appendix";color:var(--muted)}
+#modeNote{font-size:13px;color:var(--muted);text-align:right}
+@media (max-height:820px) and (min-width:861px){
+  .explain{margin-bottom:9px} .explain>div{font-size:14px;padding:5px 9px}
+  .watch{margin-top:7px;padding-top:5px;font-size:13px}
+  .src{margin-top:6px;font-size:12.5px}
+  pre.code.sm{font-size:12px}
+}
+@media (max-height:740px) and (min-width:861px){
+  pre.code.sm{font-size:11.5px;line-height:1.4}
+  .explain>div{font-size:13.5px}
+}
+@media (max-width:860px){.explain,.explain.two{grid-template-columns:minmax(0,1fr)}}
+/* Links from a lecture slide to an appendix slide; the Appendix button then returns to the slide you left. */
+.appx-link{display:inline-block;padding:4px 10px;border:1px solid var(--accent);border-radius:8px;background:var(--accent-soft);color:var(--text);font-size:14px;font-weight:650;line-height:1.35;text-decoration:none}
+.appx-link:hover,.appx-link:focus-visible{background:var(--surface);outline:2px solid var(--accent);outline-offset:2px}
+.more .appx-link:before{content:"→ "}
+@media print{
+  body{overflow:visible}
+  .top,.bottom,.progress{display:none!important}
+  .deck{position:static}
+  .slide{position:relative;display:block!important;page-break-after:always;height:auto}
+}
+</style>
+</head>
+<body>
+<div class="progress" id="progress"></div>
+<header class="top">
+  <nav class="tracker" id="tracker" aria-label="Lecture parts"></nav>
+  <div class="controls">
+    <!-- Shown only when the deck has appendix slides (data-main="false"); the script hides it otherwise. -->
+    <button class="btn" id="appxBtn" title="Reference slides outside the lecture route">Appendix</button>
+    <button class="btn" id="themeBtn" title="Light / dark theme">Theme<kbd>T</kbd></button>
+  </div>
+</header>
+
+<main class="deck" id="deck">
+<!-- ============ OPENING ============ -->
+
+<section class="slide title-slide" data-part="0" data-key="s1" id="s1" data-title="What survives a crash and a vendor">
+  <div class="stage">
+    <p class="eyebrow">AIDev L2 · Module 5 · Stack choice and durable execution</p>
+    <h1>What survives a crash<br>and a vendor</h1>
+    <p class="lead">Ticket 302 from module 4, “Charged twice this month … please refund the second payment”, now followed to the end: the agent checks the payments and proposes a refund, a finance lead approves it, maybe two days later, and the ticket is written exactly once.</p>
+    <div class="ideas">
+      <div><b>Choose with an exit</b>Name the pain first, decide by the shape of the task, keep state and orchestration behind a narrow seam, write it down.</div>
+      <div><b>Outlive the process</b>The engine guarantees the order of steps and remembers the finished ones; your code still owes idempotent effects and deterministic orchestration.</div>
+      <div><b>The agent is a step</b>Model calls run as steps inside a durable process; the long business process around the agent belongs to the engine.</div>
+    </div>
+  </div>
+</section>
+<section class="slide" data-part="0" data-key="s2" id="s2" data-title="M3 resumed the graph, M4 wrapped it, M5 makes the run outlive the process">
+  <div class="stage">
+    <p class="eyebrow">Where we are<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>M3 resumed the graph, M4 wrapped it, M5 makes the run outlive the process</h2>
+    <div class="cols3">
+      <div class="card"><h3>M3 · one agent</h3><p>A checkpoint resumes the graph on the same <code>thread_id</code>.</p><p class="muted">M3's crash demo: killed after the write, the reply went out twice. A checkpoint does not undo the outside world.</p></div>
+      <div class="card"><h3>M4 · a system of roles</h3><p>Queue, dedup, idempotency key and timeouts live in a layer around the graph.</p><p class="muted">The crash log: the Fact-checker entered twice; the resume was a command you typed.</p></div>
+      <div class="card accent"><h3>M5 · this lecture</h3><p>Who restarts a dead run, which unit is retried, how a run waits two days, and what if the framework itself goes away.</p><p class="muted">Temporal live, Camunda as the second model, your homework.</p></div>
+    </div>
+    <p class="watch"><span><b>Watch out</b>a framework change and a process crash are the same problem at two time scales: in both, work you already paid for must not be lost</span></p>
+  </div>
+</section>
+<section class="slide" data-part="0" data-key="s3" id="s3" data-title="Four parts: the stack, the guarantees, the owner of the process, the homework">
+  <div class="stage">
+    <p class="eyebrow">Agenda</p>
+    <h2>Four parts: the stack, the guarantees, the owner of the process, the homework</h2>
+    <div class="agenda" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+      <button data-goto="1"><span class="n">1</span><span><span class="t">Choose the stack and plan the exit</span><span class="d">Four framework changes in a year, four layers, the matrix, what sticks, the seam, the ADR.</span></span></button>
+      <button data-goto="2"><span class="n">2</span><span><span class="t">What a durable engine guarantees</span><span class="d">Workflow and activities, replay, the guarantee contract, a human as a signal, exactly once and sagas. Demos 1 and 2 on Temporal.</span></span></button>
+      <button data-goto="3"><span class="n">3</span><span><span class="t">Who owns the long process</span><span class="d">Temporal in code, Camunda in BPMN, three schools of durability, the order of decisions.</span></span></button>
+      <button data-goto="4"><span class="n">4</span><span><span class="t">Homework 5</span><span class="d">ADR, seam, a killed run that resumes; what we look for in your submission.</span></span></button>
+    </div>
+    <p class="lead" style="margin-top:16px">After the lecture you can defend your stack with an exit price, and prove with logs that your costliest step survives a kill without a double effect.</p>
+  </div>
+</section>
+<section class="slide divider" data-part="1" data-label="Stack" data-key="s4" id="s4" data-title="Choose the stack and plan the exit">
+  <div class="stage">
+    <div class="num">01</div>
+    <h1>Choose the stack and plan the exit</h1>
+    <div class="inpart">
+      <div>Why a choice costs<small>four changes in one year</small></div>
+      <div>What to choose<small>the pain, four layers, the matrix</small></div>
+      <div>How to keep the exit cheap<small>what sticks, the seam, the ADR</small></div>
+    </div>
+  </div>
+</section>
+<section class="slide" data-part="1" data-key="s5" id="s5" data-title="Frameworks change under you: decide early how much code they touch">
+  <div class="stage">
+    <p class="eyebrow">Part 1 · The price of a wrong choice<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>Frameworks change under you: decide early how much code they touch</h2>
+    <div class="explain"><div><b>Problem</b>a major release or a sunset turns into a sprint nobody planned</div><div><b>Fix</b>keep the framework behind one seam and write the price of leaving into the ADR</div><div><b>Result</b>a migration becomes a project with a date, not an incident</div></div>
+    <table class="compact">
+      <tr><th>When</th><th>What changed in one year</th><th>The kind of cost for the teams</th></tr>
+      <tr><td>2 and 7 Oct 2025</td><td>AutoGen goes to maintenance; Semantic Kernel v1 stays, development moves to Microsoft Agent Framework</td><td><b>Manual port</b>: no converter, layer by layer</td></tr>
+      <tr><td>22 Oct 2025</td><td>LangChain 1.0 moves the legacy layer to <code>langchain-classic</code></td><td><b>Rewrite</b>: LLMChain, retrievers, indexing, hub</td></tr>
+      <tr><td>Oct 2025 → 30 Nov 2026</td><td>OpenAI Agent Builder: launched, sunset announced on 3 Jun 2026, shutdown scheduled for 30 Nov 2026</td><td><b>Vendor deadline</b>: the migration date is not yours</td></tr>
+      <tr><td>23 Jun 2026</td><td>Pydantic AI 2.0: the compatibility window goes from six months to three</td><td><b>Shorter promise</b>, by design: upgrades become routine work</td></tr>
+    </table>
+    <p class="src">Dates from theory 5.1 (vendor announcements and migration guides), checked in verification.md.</p>
+    <p class="so"><b>In practice</b>you cannot pick a framework that will not change; you can pick how much of your code it touches: find what sticks (<a href="#s9">slide 9</a>), put it behind one seam (<a href="#s10">slide 10</a>), write the price of leaving into the ADR (<a href="#s12">slide 11</a>).</p>
+    <p class="watch"><span><b>Watch out</b>none of these teams chose badly; these are dated events, not a forecast of which framework changes next</span></p>
+  </div>
+</section>
+<section class="slide" data-part="1" data-key="s6" id="s6" data-title="A framework pays off for one of five pains, never for the loop">
+  <div class="stage">
+    <p class="eyebrow">Part 1 · Do you need a framework<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>A framework pays off for one of five pains, never for the loop</h2>
+    <div class="explain"><div><b>Problem</b>the dependency comes first and the reason later: often the loop or uniformity</div><div><b>Test</b>does your project have one of the five pains in the table today?</div><div><b>Verdict</b>yes: take a framework for that pain; no: stay on the SDK and ask again next quarter</div></div>
+    <div class="cols wide-l">
+      <div>
+        <h3>Counts: the five pains a framework takes off you</h3>
+        <table class="compact">
+          <tr><th>Pain</th><th>Without a framework</th></tr>
+          <tr><td>State that survives a restart</td><td>weeks of your own storage and resume code</td></tr>
+          <tr><td>Pauses for a human, hours long: 302's finance approval</td><td>your own wait queue</td></tr>
+          <tr><td>Parallel branches and a merge</td><td>your own fan-out and join</td></tr>
+          <tr><td>Handoffs between agents</td><td>your own routing and context passing</td></tr>
+          <tr><td>Observability at scale</td><td>your own tracing</td></tr>
+        </table>
+      </div>
+      <div>
+        <div class="card bad"><h3>Does not count: the loop</h3><p>M3's bare-loop demo: the loop with two tools was 60 lines; a full agent with schemas and logging is 100–150.</p><p class="muted">A framework taken for those lines swaps readable code for someone else's abstractions.</p></div>
+        <div class="card" style="margin-top:12px"><h3>Real, but not enough alone</h3><p>Shared vocabulary and hiring are real savings.</p><p class="muted">The trap: none of the five pains exists yet, and the framework is already a dependency.</p></div>
+      </div>
+    </div>
+    <p class="so"><b>In practice</b>write the pain in one sentence before you add the dependency.</p>
+  </div>
+</section>
+<section class="slide" data-part="1" data-key="s7" id="s7" data-title="Compare tools within one layer: four layers answer four different questions">
+  <div class="stage">
+    <p class="eyebrow">Part 1 · Four layers<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>Compare tools within one layer: four layers answer four different questions</h2>
+    <div class="explain"><div><b>Problem</b>“LangGraph or Bedrock?” compares two layers that do different jobs</div><div><b>Fix</b>name the question first, then compare only the tools of that layer</div><div><b>Result</b>what you write the agent on and where it runs are two decisions: either can change alone</div></div>
+    <table class="compact">
+      <tr><th style="width:25%">Layer and its question</th><th style="width:25%">Examples</th><th>Gives you</th><th>Stays on you</th></tr>
+      <tr><td><b>Model SDK</b><br><span class="muted">how do I call the model?</span></td><td>OpenAI SDK, Anthropic SDK</td><td>model access, tool use, streaming</td><td>state, orchestration: the loop is yours</td></tr>
+      <tr class="hl"><td><b>Agent framework</b><br><span class="muted">where does my system's logic live?</span></td><td>LangGraph, CrewAI, Pydantic AI, Vercel AI SDK</td><td>loop, state, routing, handoffs</td><td>hosting, scaling, identity for runs</td></tr>
+      <tr><td><b>Managed runtime</b><br><span class="muted">who hosts and scales my runs?</span></td><td>Bedrock AgentCore, LangSmith Deployment, Microsoft Foundry, Google Agent Runtime</td><td>long-lived runs, sessions, memory, identity, autoscaling</td><td>architecture: supervisor or not, what context to pass</td></tr>
+      <tr><td><b>Visual builder</b><br><span class="muted">can I assemble it without code?</span></td><td>n8n (M1), OpenAI Agent Builder (shutdown scheduled for 30 Nov 2026)</td><td>integrations and prototypes without code</td><td>versioning, tests, the inside of the loop</td></tr>
+    </table>
+    <div class="flow" style="margin-top:12px"><span class="box hl">Durable execution is not a fifth layer<small>it sits under the framework and is chosen separately: a checkpointer (M3's SqliteSaver) or an engine (Temporal, Part 2)</small></span></div>
+    <p class="watch"><span><b>Watch out</b>if the pain is operations, a new framework will not help; if it is architecture, a managed runtime will not</span></p>
+    <div class="more"><a class="appx-link" href="#a6">Appendix: vendor runtimes</a><a class="appx-link" href="#a13">Appendix: Amazon Bedrock</a></div>
+  </div>
+</section>
+<section class="slide" data-part="1" data-key="s8" id="s8" data-title="GitHub stars copy other teams&#x27; constraints: pick by your task and language">
+  <div class="stage">
+    <p class="eyebrow">Part 1 · The matrix<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>GitHub stars copy other teams' constraints: pick by your task and language</h2>
+    <div class="explain"><div><b>Find</b>your row by the shape of the task and the team's language</div><div><b>Check</b>it on five axes: language, task shape, control over the loop, production record, licence (theory 5.1)</div><div><b>Record</b>the check and the rejected rows in the ADR (<a href="#s12">slide 11</a>)</div></div>
+    <table class="compact">
+      <tr><th>Team and task</th><th>Start with</th><th>Why</th></tr>
+      <tr class="hl"><td>Python, a complex route, long runs, reproducibility</td><td>LangGraph</td><td>state, pauses, checkpoints in one framework; the largest public production record</td></tr>
+      <tr><td>Python, one agent with a strict output contract</td><td>Pydantic AI</td><td>typed output; request, token and cost limits built in</td></tr>
+      <tr><td>A quick prototype of a team of roles</td><td>CrewAI</td><td>first run in hours, no graph thinking; decide up front it is not the foundation</td></tr>
+      <tr><td>A document corpus at the centre</td><td>LlamaIndex Workflows</td><td>event-driven steps on a strong indexing layer</td></tr>
+      <tr><td>TypeScript, the agent lives in the browser</td><td>Vercel AI SDK</td><td>typed streaming from the tool to the component</td></tr>
+      <tr><td>TypeScript, full agent logic on the server</td><td>Mastra</td><td>agents, memory, evals and a server in one package</td></tr>
+      <tr><td>Deep cloud lock-in already paid for</td><td>the vendor's SDK and runtime</td><td>integration and support inside the platform: a platform choice</td></tr>
+    </table>
+    <p class="so"><b>In practice</b>a row is a first candidate, not a verdict: it will change (<a href="#s5">slide 5</a>), so keep it behind one seam (<a href="#s10">slide 10</a>).</p>
+    <div class="more"><a class="appx-link" href="#a4">Appendix: the Python camp</a><a class="appx-link" href="#a5">Appendix: TypeScript and serverless</a></div>
+  </div>
+</section>
+<section class="slide" data-part="1" data-key="s9" id="s9" data-title="Prompts and tools move for free; state and orchestration are what stick">
+  <div class="stage">
+    <p class="eyebrow">Part 1 · What sticks<span class="layer l-graph" data-short="LangGraph">LangGraph · the course stand</span></p>
+    <h2>Prompts and tools move for free; state and orchestration are what stick</h2>
+    <div class="cols wide-l">
+      <table class="compact">
+        <tr><th>Layer of code</th><th>Stickiness</th><th>Why</th></tr>
+        <tr><td>Prompts</td><td><span class="pill p-good">none</span></td><td>plain text</td></tr>
+        <tr><td>Tool logic</td><td><span class="pill p-good">low</span></td><td>a plain function; only the schema wrapper is framework code</td></tr>
+        <tr><td>State schema</td><td><span class="pill p-warn">high</span></td><td>graph state, CrewAI roles, a conversation context: different models of the world</td></tr>
+        <tr><td>Orchestration, observability</td><td><span class="pill p-bad">highest</span></td><td>conditional edges and callbacks are written in the framework's API</td></tr>
+      </table>
+      <div class="card"><h3>Measured on the course stand</h3>
+        <div class="stat good"><span class="n">500 lines<small>move for free</small></span>
+          <p><code>support_core</code>: the stand's framework-free package of agents and journal · table rows 1–2</p></div>
+        <div class="stat bad"><span class="n">about 1,240 lines<small>speak LangGraph</small></span>
+          <p>state (18 fields, 7 reducers), supervisor, Fact-checker, pause and write nodes · table rows 3–4</p></div>
+        <p class="foot"><b>Leaving:</b> days of rework, not a dependency swap · runs in flight cannot move</p></div>
+    </div>
+    <p class="src">Smart-Technical-Support, m5/ADR.md and m5/runs/seam-leaks-*.md, 2026-10-17.</p>
+    <p class="so"><b>In practice</b>the price of leaving is the share of your logic written in the framework's API: keep that share thin and the rest in plain code behind one seam (<a href="#s10">slide 10</a>).</p>
+    <p class="watch"><span><b>Watch out</b>MCP makes tools portable and A2A makes calls between agents portable; neither describes state, orchestration or memory</span></p>
+    <div class="more"><a class="appx-link" href="#a3">Appendix: what MCP and A2A cover</a></div>
+  </div>
+</section>
+<section class="slide" data-part="1" data-key="s10" id="s10" data-title="The seam: the framework lives in one adapter file, so leaving costs that file">
+  <div class="stage">
+    <p class="eyebrow">Part 1 · The seam<span class="layer l-graph" data-short="LangGraph">LangGraph · the course stand</span></p>
+    <h2>The seam: the framework lives in one adapter file, so leaving costs that file</h2>
+    <div class="explain"><div><b>Interface</b>what the system needs from an agent, in your own types</div><div><b>Adapter</b>the only file that imports the framework</div><div><b>Test</b>business logic passes with the framework blocked at import</div></div>
+    <div class="cols">
+      <div>
+<pre class="code sm"><span class="c"># support_core/ports.py: own types only</span>
+<span class="k">class</span> SupportAgent(Protocol):
+    name: str
+    <span class="k">def</span> run(self, task: AgentTask) -> AgentOutput: ...
+
+<span class="c"># AgentTask, AgentOutput: dataclasses in</span>
+<span class="c"># support_core/types.py, no LangChain inside</span>
+<span class="c"># support_graph/adapter.py (91 lines as submitted):</span>
+<span class="c"># agent_node(agent) turns any SupportAgent</span>
+<span class="c"># into a LangGraph node and maps the state</span></pre>
+        <div class="stat good"><span class="n"><span style="color:var(--bad)">27 functions, 17 classes</span> → 0 and 0</span><p>framework types in the core's signatures, before and after the seam</p></div>
+      </div>
+      <div>
+        <h3>One tool, three separate things</h3>
+        <div class="flow" style="margin:4px 0 6px;flex-direction:column;align-items:stretch;gap:2px"><span class="box">Implementation<small><code>get_ticket(ticket_id) -> dict</code>, a plain function</small></span><span class="arr" style="text-align:center;line-height:1;font-size:14px">↓</span><span class="box hl">Schema registration<small>in the adapter, one registry</small></span><span class="arr" style="text-align:center;line-height:1;font-size:14px">↓</span><span class="box">Transport<small>an MCP server (M1) or an in-process call</small></span></div>
+        <p class="muted" style="font-size:15px">Prompts are data: files read by the core, never strings inside nodes.</p>
+      </div>
+    </div>
+    <p class="src">The stand, 2026-10-17: tests/test_core_seam.py blocks langgraph, langchain, pydantic, mcp, openai; m5/ADR.md, m5/runs/seam-leaks-core.md.</p>
+    <p class="so"><b>In practice</b>add the blocked-import test first: it keeps the price of leaving in your ADR (<a href="#s12">slide 11</a>) at one adapter.</p>
+    <p class="watch"><span><b>Watch out</b>a method that returns the framework's result object (an <code>AIMessage</code>, a state dict) leaks the framework back into every caller</span></p>
+    <div class="more"><a class="appx-link" href="#a2">Appendix: a migration in five phases</a></div>
+  </div>
+</section>
+<section class="slide" data-part="1" data-key="s12" id="s12" data-title="An ADR is complete when it names what would flip the choice">
+  <div class="stage">
+    <p class="eyebrow">Part 1 · Worked example · ADR<span class="layer l-graph" data-short="LangGraph">LangGraph · the course stand</span></p>
+    <h2>An ADR is complete when it names what would flip the choice</h2>
+    <div class="cols wide-l">
+      <div>
+        <table class="compact">
+          <tr><th>Axis</th><th>The stand's answer: this project, not the tool</th></tr>
+          <tr><td>Language, team</td><td>Python, one developer, LangChain since M3</td></tr>
+          <tr><td>Shape of the task</td><td>a state graph: supervisor, capped loop, one pause, one write</td></tr>
+          <tr class="hl"><td>Control over the loop</td><td><b>decides:</b> guards from state, caps in code, the pause before the effect</td></tr>
+          <tr><td>Production record</td><td>its own trace: snapshots, call journal, a row per write</td></tr>
+          <tr><td>Licence, policy</td><td>MIT packages, no paid platform</td></tr>
+        </table>
+        <div class="card accent" style="margin-top:10px"><h3>Flips the choice when</h3><p>audit history kept for years <b>and</b> runs waiting hours for outside events: Temporal or Restate, the same agents as activities</p><p class="foot"><b>The trade-off:</b> checkpoints plus a journal cover minutes-long runs; an engine costs a server and new concepts but owns multi-day waits (Part 2)</p></div>
+      </div>
+      <div>
+        <div class="card bad"><h3>Rejected, on which axis</h3><ul class="why-list"><li><b>n8n</b> · control<span>no typed state, no guards in code</span></li><li><b>CrewAI</b> · control, record<span>the crew owns the loop; a resume redoes finished work</span></li><li><b>OpenAI Agents SDK</b> · control, record<span>the runner owns the loop; state is saved only at a pause</span></li><li><b>an own loop</b> · record<span>rebuilds snapshots, the pause and thread status by hand</span></li></ul><p class="foot"><b>control:</b> our code guards, caps and pauses the loop · <b>record:</b> a per-step trace that survives a kill</p></div>
+        <div class="stat bad"><span class="n">about 1,240 lines<small>price of leaving</small></span><p>speak LangGraph; leaving means days of rework; runs in flight cannot move <span style="white-space:nowrap">(<a href="#s9">slide 9</a>)</span>; the seam keeps it at one adapter <span style="white-space:nowrap">(<a href="#s10">slide 10</a>)</span></p></div>
+      </div>
+    </div>
+    <p class="src">Smart-Technical-Support, m5/ADR.md, 2026-10-17: LangGraph 1.2, SQLite checkpointer, a seam and its own call journal.</p>
+    <p class="so"><b>In practice</b>part 1 of homework 5 asks for exactly this page: every choice and every rejection names its axis, and one condition says when you would change your mind; without it, a decision is a preference.</p>
+  </div>
+</section>
+<section class="slide divider" data-part="2" data-label="Guarantees" data-key="s13" id="s13" data-title="What a durable engine guarantees">
+  <div class="stage">
+    <div class="num">02</div>
+    <h1>What a durable engine guarantees</h1>
+    <div class="inpart">
+      <div>Why an agent needs it<small>the run profile and the cost of a crash</small></div>
+      <div>How Temporal does it<small>workflow, activities, history, replay</small></div>
+      <div>What stays with your code<small>the guarantee contract, exactly once, sagas, the price</small></div>
+    </div>
+  </div>
+</section>
+<section class="slide" data-part="2" data-key="s14" id="s14" data-title="A long agent run fails in ways a web request never does">
+  <div class="stage">
+    <p class="eyebrow">Part 2 · The run profile<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>A long agent run fails in ways a web request never does</h2>
+    <div class="explain"><div><b>Problem</b>a web service is built for seconds and fractions of a cent; an agent run breaks both</div><div><b>Fix</b>keep the run's progress outside the process that runs it</div><div><b>Result</b>a crash, a deploy or a wait of days does not start the run from zero</div></div>
+    <table class="compact">
+      <tr><th></th><th>Web request</th><th>Agent run</th><th>What breaks</th></tr>
+      <tr><td>Length</td><td>seconds</td><td>minutes to days</td><td>the process dies before the run ends</td></tr>
+      <tr><td>Price of one unit</td><td>a fraction of a cent</td><td>cents to dollars per model call</td><td>a restart from zero costs real money</td></tr>
+      <tr><td>Outside calls</td><td>a few</td><td>tens to hundreds</td><td>a blind retry repeats their effects</td></tr>
+      <tr><td>Waits</td><td>none</td><td>a human, for hours or days</td><td>no process holds a wait of days in memory</td></tr>
+      <tr><td>A deploy mid-run</td><td>replace the pod</td><td>new code must finish old runs</td><td>old runs meet new code</td></tr>
+    </table>
+    <div class="cols" style="margin-top:12px">
+      <div class="card bad"><h3>Ticket 302 dies after the payment lookup</h3><p>Every model call is paid again: the context, the answers and the tool results were in the process's memory.</p><p class="muted">Worse: without a log you cannot tell a refund that was made from one that was not, so a blind retry pays twice.</p></div>
+      <div class="card"><h3>The home-made answer</h3><p>A status table, hand-written retries, a cron job, a watchdog for stuck rows: a durable engine without its guarantees and without its history.</p></div>
+    </div>
+    <p class="so"><b>In practice</b>a rule of thumb from theory 5.2, not a measurement: a run longer than one HTTP request and costing more than one cent needs a durability layer; below that, M4's retries and idempotency are enough.</p>
+  </div>
+</section>
+<section class="slide" data-part="2" data-key="s15" id="s15" data-title="A checkpoint saves the data; a durable engine also owns the run">
+  <div class="stage">
+    <p class="eyebrow">Part 2 · Checkpoint or engine<span class="layer l-graph" data-short="LangGraph">LangGraph checkpointer</span><span class="layer l-sdk" data-short="Temporal">Python + Temporal SDK</span></p>
+    <h2>A checkpoint saves the data; a durable engine also owns the run</h2>
+    <div class="explain"><div><b>Problem</b>both save the state, but after a crash a checkpoint just lies on disk until someone resumes the run</div><div><b>Fix</b>an engine owns the run: its server notices the dead worker, hands the work on, repeats only the interrupted call</div><div><b>Result</b>finished calls are not paid again and a wait of days needs no live process; the price is a server</div></div>
+    <table class="compact">
+      <tr><th>Question</th><th>LangGraph checkpointer (M3, M4): passive data</th><th>Durable engine (Temporal): owns the run</th></tr>
+      <tr><td>Who notices a dead process?</td><td>nobody: you run <code>resume</code> (M4 crash log)</td><td>the server: a timeout or a missed heartbeat</td></tr>
+      <tr class="hl"><td>What is retried?</td><td>the node, from its first line: the Fact-checker entered twice</td><td>one activity: one model call or one tool call</td></tr>
+      <tr><td>A wait of two days</td><td>the state waits on disk; your scheduler wakes the graph</td><td>a timer and a signal on the server; no process alive</td></tr>
+      <tr><td>Record of the run</td><td>a snapshot per step</td><td>an event history: every call and result, in order</td></tr>
+      <tr><td>New infrastructure</td><td>none: SQLite or Postgres you already have</td><td>a server and its database, or a cloud account</td></tr>
+    </table>
+    <p class="so"><b>In practice</b>a checkpoint is enough while someone may restart the run by hand and a whole node may repeat; take an engine when nobody should have to notice the crash, a repeated node costs real money, or a wait outlives any process.</p>
+    <p class="watch"><span><b>Watch out</b>do not oversell the engine: the checkpoint is the cheapest durability layer; for runs of minutes it is often right (<a href="#s27">slide 30</a> makes it the default)</span></p>
+  </div>
+</section>
+<section class="slide" data-part="2" data-key="s35" id="s35" data-title="Checkpoints restart unwatched too; engines pay off for days, systems and money">
+  <div class="stage">
+    <p class="eyebrow">Part 2 · Checkpoint or engine in practice<span class="layer l-graph" data-short="LangGraph">LangGraph checkpointer</span><span class="layer l-sdk" data-short="Temporal">Python + Temporal SDK</span></p>
+    <h2>Checkpoints restart unwatched too; engines pay off for days, systems and money</h2>
+    <div class="explain"><div><b>Problem</b>automatic restart looks like the reason to take an engine</div><div><b>Fix</b>a checkpointed run restarts too when something that retries starts it: a job queue or the approval event</div><div><b>Result</b>the real question: what a repeat costs and how many days and effects the process spans</div></div>
+    <div class="cols">
+      <div class="card good"><h3>A checkpoint is enough</h3><ul class="why-list">
+        <li><b>Chat, RAG, support in a dialogue</b><span>seconds; the user simply asks again</span></li>
+        <li><b>An agent of minutes:</b> triage, code review, a report<span>the queue redelivers an unacknowledged job; another worker resumes the graph by the same <code>thread_id</code></span></li>
+        <li><b>One human pause</b><span><code>interrupt()</code> holds nothing in memory; the approve button calls <code>Command(resume=…)</code>; the course stand's choice</span></li>
+        <li><b>A small team, no extra server</b><span>the default on <a href="#s27">slide 30</a></span></li>
+      </ul></div>
+      <div class="card bad"><h3>An engine pays off</h3><ul class="why-list">
+        <li><b>Timers in the business logic</b><span>escalate if finance is silent for 3 days; without an engine: a cron, a status table, a watchdog (<a href="#s14">slide 13</a>)</span></li>
+        <li><b>Effects in several systems</b><span>refund, ticket, customer email: per-call retries, keys, compensation (<a href="#s34">slide 23</a>)</span></li>
+        <li><b>Expensive steps inside one node</b><span>an activity repeats only the interrupted call</span></li>
+        <li><b>Volume and audit</b><span>a percent of crashes over thousands of runs is manual work; audit needs an ordered history</span></li>
+        <li><b>Deploys with runs in flight</b><span>old runs must finish on old code: versioning (<a href="#s19">slide 19</a>)</span></li>
+      </ul></div>
+    </div>
+    <p class="so"><b>In practice</b>one agent, one pause, minutes: a checkpointer, plus a queue so nobody watches; an agent inside a business process of days, with timers, several systems and money: an engine.</p>
+    <p class="watch"><span><b>Watch out</b>ticket 302 is on the boundary: propose, approve, write once fits a checkpoint; add an escalation, a refund and an undo: engine work (<a href="#s12">slide 11</a>)</span></p>
+  </div>
+</section>
+<section class="slide" data-part="2" data-key="s16" id="s16" data-title="Temporal splits the agent into deterministic orchestration and activities">
+  <div class="stage">
+    <p class="eyebrow">Part 2 · Workflow and activities<span class="layer l-sdk" data-short="Temporal">Python + Temporal SDK</span></p>
+    <h2>Temporal splits the agent into deterministic orchestration and activities</h2>
+    <div class="explain"><div><b>Problem</b>one process holds the decisions and the work: a crash loses both</div><div><b>Fix</b>the workflow decides, activities do the work; the server stores each result</div><div><b>Result</b>any worker reruns the decisions and retries only the failed call</div></div>
+    <svg class="nm" viewBox="0 0 945 242" role="img" aria-label="Ticket 302 in two lanes. The workflow lane decides the order: ask the model, look up payments, ask the model again, wait up to three days for approval, write the ticket; the first three steps form a loop of at most four turns. The activity lane does the work under each step: llm_step, lookup_payments, llm_step, update_ticket; the approval is a signal from the finance lead, not an activity.">
+      <defs><marker id="ar16" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <rect class="zone" x="2" y="6" width="941" height="98" rx="12"/>
+      <rect class="ln" fill="none" x="2" y="126" width="941" height="112" rx="12"/>
+      <text x="14" y="36">Workflow</text><text class="lbl2" x="14" y="57">decides what</text><text class="lbl2" x="14" y="75">comes next</text><text class="tiny" x="14" y="95">no I/O, clock, random</text>
+      <text x="14" y="156">Activities</text><text class="lbl2" x="14" y="177">do the work,</text><text class="lbl2" x="14" y="195">each retried</text><text class="lbl2" x="14" y="213">on its own</text>
+      <path class="ln dash" fill="none" d="M169,34 L169,26 L617,26 L617,34"/><text class="tiny" x="393" y="21" text-anchor="middle">loop: at most 4 turns</text>
+      <rect class="nd" x="165" y="40" width="136" height="48" rx="8"/>
+      <text class="sm" x="233" y="60" text-anchor="middle">ask the model</text><text class="tiny" x="233" y="78" text-anchor="middle">turn 1</text>
+      <line class="ln" x1="303" y1="64" x2="322" y2="64" marker-end="url(#ar16)"/>
+      <rect class="nd" x="325" y="40" width="136" height="48" rx="8"/>
+      <text class="sm" x="393" y="69" text-anchor="middle">look up payments</text>
+      <line class="ln" x1="463" y1="64" x2="482" y2="64" marker-end="url(#ar16)"/>
+      <rect class="nd" x="485" y="40" width="136" height="48" rx="8"/>
+      <text class="sm" x="553" y="60" text-anchor="middle">ask the model</text><text class="tiny" x="553" y="78" text-anchor="middle">turn 2</text>
+      <line class="ln" x1="623" y1="64" x2="642" y2="64" marker-end="url(#ar16)"/>
+      <rect class="hub" x="645" y="40" width="136" height="48" rx="8"/>
+      <text class="sm" x="713" y="60" text-anchor="middle">wait for approval</text><text class="tiny" x="713" y="78" text-anchor="middle">up to 3 days</text>
+      <line class="ln" x1="783" y1="64" x2="802" y2="64" marker-end="url(#ar16)"/>
+      <rect class="nd" x="805" y="40" width="136" height="48" rx="8"/>
+      <text class="sm" x="873" y="69" text-anchor="middle">write the ticket</text>
+      <rect class="nd" x="165" y="138" width="136" height="88" rx="8"/>
+      <text class="sm" x="233" y="160" text-anchor="middle">llm_step</text>
+      <text class="tiny" x="233" y="182" text-anchor="middle">one gpt-4o-mini call</text>
+      <text class="tiny" x="233" y="200" text-anchor="middle">up to 3 attempts</text>
+      <line class="ln" x1="219" y1="90" x2="219" y2="135" marker-end="url(#ar16)"/>
+      <line class="ln dash" x1="247" y1="136" x2="247" y2="91" marker-end="url(#ar16)"/>
+      <rect class="nd" x="325" y="138" width="136" height="88" rx="8"/>
+      <text class="sm" x="393" y="160" text-anchor="middle">lookup_payments</text>
+      <text class="tiny" x="393" y="182" text-anchor="middle">15 s · heartbeat 1 s</text>
+      <text class="tiny" x="393" y="200" text-anchor="middle">3 s silence = dead</text>
+      <line class="ln" x1="379" y1="90" x2="379" y2="135" marker-end="url(#ar16)"/>
+      <line class="ln dash" x1="407" y1="136" x2="407" y2="91" marker-end="url(#ar16)"/>
+      <rect class="nd" x="485" y="138" width="136" height="88" rx="8"/>
+      <text class="sm" x="553" y="160" text-anchor="middle">llm_step</text>
+      <text class="tiny" x="553" y="182" text-anchor="middle">the model picks</text>
+      <text class="tiny" x="553" y="200" text-anchor="middle">propose_refund</text>
+      <line class="ln" x1="539" y1="90" x2="539" y2="135" marker-end="url(#ar16)"/>
+      <line class="ln dash" x1="567" y1="136" x2="567" y2="91" marker-end="url(#ar16)"/>
+      <rect class="goodbox" x="645" y="138" width="136" height="88" rx="8"/>
+      <text class="sm" x="713" y="160" text-anchor="middle">finance lead</text>
+      <text class="tiny" x="713" y="182" text-anchor="middle">approves: a signal,</text>
+      <text class="tiny" x="713" y="200" text-anchor="middle">not an activity</text>
+      <line class="ln dash" x1="713" y1="136" x2="713" y2="91" marker-end="url(#ar16)"/>
+      <rect class="nd" x="805" y="138" width="136" height="88" rx="8"/>
+      <text class="sm" x="873" y="160" text-anchor="middle">update_ticket</text>
+      <text class="tiny" x="873" y="182" text-anchor="middle">the one write</text>
+      <text class="tiny" x="873" y="200" text-anchor="middle">key = workflow id</text>
+      <text class="tiny" x="873" y="218" text-anchor="middle">+ step name</text>
+      <line class="ln" x1="859" y1="90" x2="859" y2="135" marker-end="url(#ar16)"/>
+      <line class="ln dash" x1="887" y1="136" x2="887" y2="91" marker-end="url(#ar16)"/>
+    </svg>
+    <p class="src">Solid arrow: the workflow schedules an activity. Dashed arrow: the result or the signal comes back and is stored in the history. Demo stand <code>demo/01-temporal-agent</code>.</p>
+    <p class="so"><b>In practice</b>the workflow only decides what comes next and must decide the same on every replay; whatever touches the world or costs money is an activity, retried on its own. The model still picks the route: the workflow records its choice.</p>
+    <p class="watch"><span><b>Worker</b>your process that runs the code; the server only stores and hands out work</span><span><b>Heartbeat</b>a ping from a long activity; silence makes the server retry it: a failure detector guesses, it cannot know</span></p>
+    <div class="more"><button data-detail="d-wfcode">The workflow code</button></div>
+  </div>
+</section>
+<section class="slide" data-part="2" data-key="s17" id="s17" data-title="Replay re-runs the workflow code and reads finished results from the history">
+  <div class="stage">
+    <p class="eyebrow">Part 2 · Worked example · Replay<span class="layer l-sdk" data-short="Temporal">Python + Temporal SDK</span></p>
+    <h2>Replay re-runs the workflow code and reads finished results from the history</h2>
+    <p class="muted" style="margin:0 0 8px;font-size:clamp(14px,1.55vw,18px)">Run r11 (ticket 302). After the kill, the new worker runs <code>RefundTicket.run</code> from its first line: same code, new process.</p>
+    <div class="rp">
+      <span class="ph before">Before the kill</span><span class="ph kill">Killed while it runs</span><span class="ph after">After the restart</span>
+      <div class="st"><b><code>llm_step</code> · turn 1</b><span class="ev">asks <code>lookup_payments</code><br>events 5–7 · second 0–2</span><div class="out good">on replay: returned from the history (event 7): no model call, no bill</div></div>
+      <div class="st bad"><b><code>lookup_payments</code></b><span class="ev">the worker is killed while it runs<br>event 11 · second 2</span><div class="out warn">no completion in the history: retried after the missed heartbeat, attempt 2 · events 12–13 · second 9–24</div></div>
+      <div class="st"><b><code>llm_step</code> · turn 2</b><span class="ev">asks <code>propose_refund</code><br>events 17–19 · second 24–27</span><div class="out mute">a new model call on the new worker</div></div>
+      <div class="st"><b>Timer started</b><span class="ev">the 3-day approval deadline<br>event 23 · second 27</span><div class="out mute">the run now waits for finance (<a href="#s20">slide 20</a>)</div></div>
+    </div>
+    <p class="src">demo/01-temporal-agent/recorded/history-r11.txt and journal-r11.txt, 2026-12-03, gpt-4o-mini, Temporal server 1.32.2, temporalio 1.37.0. Seconds from the start of the run.</p>
+    <p class="so"><b>In practice</b>after a crash, finished work is not redone: the new worker runs the same code from the top, every step with a result in the history returns it at once, with no model call and no bill, and only the interrupted step runs again.</p>
+    <p class="watch"><span><b>Event sourcing</b>the log of events is the source of truth; state is rebuilt by replaying it with deterministic code</span><span><b>Watch out</b>retries do not add events: only the final attempt is recorded</span></p>
+  </div>
+</section>
+<section class="slide" data-part="2" data-key="s18" id="s18" data-title="Demo 1: kill the worker mid-run; the paid model call is not made again">
+  <div class="stage">
+    <p class="eyebrow"><span class="demo-tag">DEMO 1 · TEMPORAL</span><span class="layer l-sdk" data-short="Temporal">Python + Temporal SDK</span></p>
+    <h2>Demo 1: kill the worker mid-run; the paid model call is not made again</h2>
+    <div class="prompt"><b>The command</b><code>m5-ilya/demo/m5-demo.sh 1</code> · from the repository root: starts the Temporal server, opens the Web UI, then one step per Enter</div>
+    <div class="demo-grid">
+      <div class="card"><h3>Steps</h3>
+        <ol><li>Start one worker and ticket 302</li><li>While the payment lookup runs, kill the worker with SIGKILL (kill -9: no cleanup)</li><li>Open the run in the Web UI</li><li>Start a new worker, read the activity journal</li></ol></div>
+      <div class="card"><h3>Watch for</h3>
+        <ul><li><code>llm_step turn=1</code> appears once</li><li><code>lookup_payments attempt=2</code> a few seconds after the kill</li><li>the run ends in “waiting for a human”</li></ul></div>
+      <div class="card accent"><h3>What it proves</h3>
+        <p>The run lives on the server, not in the process: finished activities are read from the history, only the interrupted one runs again.</p></div>
+    </div>
+    <div class="more"><button data-detail="d-demo1">Commands and the recorded output</button></div>
+  </div>
+</section>
+<section class="slide" data-part="2" data-key="s19" id="s19" data-title="Each engine guarantee hands your code one duty">
+  <div class="stage">
+    <p class="eyebrow">Part 2 · The guarantee contract<span class="layer l-sdk" data-short="Temporal">Python + Temporal SDK</span></p>
+    <h2>Each engine guarantee hands your code one duty</h2>
+    <table class="compact">
+      <tr><th>The engine guarantees</th><th>So your code owes</th></tr>
+      <tr class="hl"><td><b>Retries every activity</b><br><span class="muted">1&nbsp;s, doubling, up to 100&nbsp;s, no attempt limit</span></td><td><b>Make effects idempotent</b><br><span class="muted">it runs at least once: key = workflow id + step</span></td></tr>
+      <tr><td><b>Replays your workflow code</b><br><span class="muted">to rebuild the state after a crash or a deploy</span></td><td><b>Keep the workflow deterministic and versioned</b><br><span class="muted">model, network, clock, random → activities; new code must replay old runs</span></td></tr>
+      <tr><td><b>Stores every input and result</b><br><span class="muted">the full event history of every run</span></td><td><b>Keep payloads small</b><br><span class="muted">2&nbsp;MB per payload, 51,200 events per history</span></td></tr>
+      <tr><td><b>Reuses the model's recorded answer</b><br><span class="muted">a finished activity never runs again</span></td><td><b>Check the decisions with evals</b><br><span class="muted">a wrong answer is kept as faithfully as a right one (module 6)</span></td></tr>
+      <tr><td><b>Holds timers and signals</b><br><span class="muted">with no process alive</span></td><td><span class="muted">nothing extra: a pure gain</span></td></tr>
+    </table>
+    <p class="src">Temporal docs (retry policies, limits), read 2026-12-03. Workflows have no retry policy by default: retry the effects, not the orchestration.</p>
+    <p class="so"><b>In practice</b>for every guarantee you rely on, put its duty into the code: a key on every effect, no model, network, clock or random in the workflow, small payloads, evals for the decisions.</p>
+    <div class="more"><button data-detail="d-trap">Deploys and replay tests</button><a class="appx-link" href="#a1">Appendix: the determinism trap</a></div>
+  </div>
+</section>
+<section class="slide" data-part="2" data-key="s20" id="s20" data-title="A human approval is a signal: the run waits days with no process alive">
+  <div class="stage">
+    <p class="eyebrow">Part 2 · The human as a signal<span class="layer l-sdk" data-short="Temporal">Python + Temporal SDK</span></p>
+    <h2>A human approval is a signal: the run waits days with no process alive</h2>
+    <div class="explain"><div><b>Problem</b>a human answers in days; no process should stay up that long</div><div><b>Fix</b>the approval is a signal stored by the server, the deadline a server timer</div><div><b>Result</b>waiting costs storage, not a running process</div></div>
+    <p class="muted" style="margin:0 0 6px">Run r11 (ticket 302), after the refund proposal:</p>
+    <div class="flow" style="display:grid;grid-template-columns:1fr auto 1fr auto 1fr auto 1fr;align-items:stretch"><span class="box">1 · Timer set<small>a 3-day deadline for the approval; the workflow sleeps, no process runs · event 23</small></span><span class="arr" style="align-self:center">→</span><span class="box hl">2 · Finance approves<small>the server records the signal; no worker is alive · event 24</small></span><span class="arr" style="align-self:center">→</span><span class="box">3 · A new worker<small>replays the history and sees the approval · events 26–29</small></span><span class="arr" style="align-self:center">→</span><span class="box">4 · Timer cancelled<small><code>update_ticket</code> writes once · events 30–33</small></span></div>
+    <p class="src">demo/01-temporal-agent/recorded/history-r11.txt, 2026-12-03. Event 26 is the dead worker's task timing out.</p>
+    <div class="card"><h3>Compared with a checkpointer (M3)</h3><p style="font-size:clamp(14px,1.5vw,17px)">One pause fits a checkpointer too: the approve button calls <code>Command(resume=…)</code> (<a href="#s35">slide 15</a>). The difference: here the engine's server receives and stores the approval and holds the 3-day deadline; with a checkpointer the approval must reach your running service, and "escalate after 3 days" is your own cron.</p></div>
+    <p class="so"><b>In practice</b>put approvals where a wrong decision is expensive (a refund, a write), not on every step: Warrick's rule in “The Human Is an Async API”.</p>
+  </div>
+</section>
+<section class="slide" data-part="2" data-key="s21" id="s21" data-title="Demo 2: approve with no worker running; the write happens once after a crash">
+  <div class="stage">
+    <p class="eyebrow"><span class="demo-tag">DEMO 2 · TEMPORAL</span><span class="layer l-sdk" data-short="Temporal">Python + Temporal SDK</span></p>
+    <h2>Demo 2: approve with no worker running; the write happens once after a crash</h2>
+    <div class="prompt"><b>The command</b><code>m5-ilya/demo/m5-demo.sh 2</code> · from the repository root: continues the run of demo 1, one step per Enter</div>
+    <div class="demo-grid">
+      <div class="card"><h3>Steps</h3>
+        <ol><li>Kill the worker; send the approval</li><li>Show the signal event in the history</li><li>A worker writes the ticket, then dies before reporting</li><li>A healthy worker picks up the retry</li></ol></div>
+      <div class="card"><h3>Watch for</h3>
+        <ul><li><code>WorkflowExecutionSignaled</code> with no worker</li><li><code>update_ticket attempt=1 WROTE</code>, then <code>attempt=2 skip</code></li><li>one row in the outbox, the table <code>update_ticket</code> writes to</li></ul></div>
+      <div class="card accent"><h3>What it proves</h3>
+        <p>The engine retries the write because it never heard back: at-least-once. Exactly once is the key in your code.</p></div>
+    </div>
+    <div class="more"><button data-detail="d-demo2">Commands and the recorded output</button></div>
+  </div>
+</section>
+<section class="slide" data-part="2" data-key="s33" id="s33" data-title="Exactly-once is at-least-once plus an idempotent receiver">
+  <div class="stage">
+    <p class="eyebrow">Part 2 · Distributed systems<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>Exactly-once is at-least-once plus an idempotent receiver</h2>
+    <div class="explain"><div><b>Problem</b>the server cannot tell a slow worker from a dead one</div><div><b>Fix</b>so it retries: every delivery is at least once</div><div><b>Result</b>only the receiver can make the effect happen once</div></div>
+    <div class="flow"><span class="box">Worker<small>writes the ticket</small></span><span class="arr">→</span><span class="box">Dies before replying<small>demo 2, attempt 1</small></span><span class="arr">→</span><span class="box">Server: slow or dead?<small>a timeout can only guess</small></span><span class="arr">→</span><span class="box">Retry<small>attempt 2</small></span><span class="arr">→</span><span class="box hl">Receiver checks the key<small>the write happens once</small></span></div>
+    <table class="compact">
+      <tr><th>Layer</th><th>What it can promise</th><th>In ticket 302</th></tr>
+      <tr><td>Engine, queue, HTTP client</td><td>at-least-once delivery, retries, ordering</td><td>Temporal retries <code>update_ticket</code></td></tr>
+      <tr class="hl"><td>The receiver of the effect</td><td>the effect once, by deduplicating on a key</td><td>the ticket store checks <code>ticket-302:update_ticket</code></td></tr>
+      <tr><td>The model call</td><td>the history keeps the first answer; replay returns it (<a href="#s17">slide 17</a>)</td><td><code>llm_step</code> is paid once</td></tr>
+    </table>
+    <p class="so"><b>In practice</b>nothing delivers a call exactly once: the engine retries until it gets through, and the receiver drops the duplicate by its key. That is how demo 2 wrote ticket 302 once; for the model call, the history does the same job.</p>
+    <div class="more"><a class="appx-link" href="#a12">Appendix: old names for what you saw</a></div>
+  </div>
+</section>
+<section class="slide" data-part="2" data-key="s34" id="s34" data-title="The saga pattern: when a step fails for good, undo the finished steps in reverse">
+  <div class="stage">
+    <p class="eyebrow">Part 2 · The saga pattern<span class="layer l-sdk" data-short="Temporal">Python + Temporal SDK</span></p>
+    <h2>The saga pattern: when a step fails for good, undo the finished steps in reverse</h2>
+    <div class="explain"><div><b>Problem</b>finance approved, the credit note exists, then the card refund fails for good</div><div><b>Saga</b>each step that changed the world has a compensating step; on a final failure they run in reverse</div><div><b>Result</b>the outside world ends consistent, not atomic</div></div>
+    <svg class="nm" style="margin-bottom:10px;max-height:29vh" viewBox="0 0 945 206" role="img" aria-label="An illustrative extension of ticket 302. Planned steps left to right: create the credit note, refund at the payment provider, update the ticket. The refund fails for good, so the ticket update never runs; the saga runs the compensation of step 1, void the credit note, and then escalates to a human.">
+      <defs><marker id="ar34" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <text class="tiny" x="20" y="15">planned steps · illustrative extension of ticket 302, not in the demo</text>
+      <rect class="nd" x="20" y="26" width="250" height="58" rx="8"/>
+      <text class="sm" x="145" y="50" text-anchor="middle">1 · create the credit note</text>
+      <text class="tiny" x="145" y="70" text-anchor="middle">done: it changed the world</text>
+      <line class="ln" x1="272" y1="55" x2="343" y2="55" marker-end="url(#ar34)"/>
+      <rect class="badbox" x="347" y="26" width="250" height="58" rx="8"/>
+      <text class="sm" x="472" y="50" text-anchor="middle">2 · refund at the payment provider</text>
+      <text class="bad tiny" x="472" y="70" text-anchor="middle">card closed: a final error after retries</text>
+      <line class="ln dash" x1="599" y1="55" x2="670" y2="55" marker-end="url(#ar34)"/>
+      <rect class="nd dash" x="674" y="26" width="250" height="58" rx="8"/>
+      <text class="sm" x="799" y="50" text-anchor="middle">3 · update the ticket</text>
+      <text class="tiny" x="799" y="70" text-anchor="middle">never runs</text>
+      <line class="ln dash" x1="90" y1="86" x2="90" y2="140" marker-end="url(#ar34)"/>
+      <text class="good tiny" x="98" y="114">its undo</text>
+      <path class="ln" fill="none" d="M472,86 L472,116 L200,116 L200,140" marker-end="url(#ar34)"/>
+      <text class="bad tiny" x="480" y="106">fails for good: run the undos in reverse</text>
+      <rect class="goodbox" x="20" y="144" width="250" height="58" rx="8"/>
+      <text class="sm" x="145" y="168" text-anchor="middle">undo 1 · void the credit note</text>
+      <text class="tiny" x="145" y="188" text-anchor="middle">the compensation: an activity too</text>
+      <line class="ln" x1="272" y1="173" x2="670" y2="173" marker-end="url(#ar34)"/>
+      <text class="tiny" x="472" y="166" text-anchor="middle">then</text>
+      <rect class="hub" x="674" y="144" width="250" height="58" rx="8"/>
+      <text class="sm" x="799" y="168" text-anchor="middle">escalate to a human</text>
+      <text class="tiny" x="799" y="188" text-anchor="middle">a person decides what comes next</text>
+    </svg>
+    <div class="cols3">
+      <div class="card tight"><p><b>A compensation is a semantic undo</b><br><span class="muted">the customer may already have seen an email: you correct, you do not erase</span></p></div>
+      <div class="card tight"><p><b>Compensations are activities too</b><br><span class="muted">retried, so idempotent like any other effect</span></p></div>
+      <div class="card tight"><p><b>The undo path is code, never a model decision</b><br><span class="muted">the agent proposes the refund; what happens when it fails is fixed in advance</span></p></div>
+    </div>
+    <p class="so"><b>In practice</b>for every step that changes the outside world, write its undo before you ship; the engine runs the undos in reverse when a step fails for good, and the agent never decides how to roll back.</p>
+    <div class="more"><button data-detail="d-saga">The saga in code</button></div>
+  </div>
+</section>
+<section class="slide" data-part="2" data-key="s22" id="s22" data-title="The engine is worth its price when the process outlives a request">
+  <div class="stage">
+    <p class="eyebrow">Part 2 · The price<span class="layer l-sdk" data-short="Temporal">Python + Temporal SDK</span></p>
+    <h2>The engine is worth its price when the process outlives a request</h2>
+    <div class="cols">
+      <div class="card good"><h3>You get</h3><ul><li>the run survives crashes and deploys</li><li>finished calls are not paid again</li><li>waits of days with no process alive</li><li>a full history of every run</li></ul></div>
+      <div class="card bad"><h3>You pay</h3><ul><li>weeks for the team to learn the split</li><li>history limits: 50&nbsp;MB, 2&nbsp;MB per payload</li><li>a server to run, or a Cloud bill</li></ul></div>
+    </div>
+    <p class="so"><b>In practice</b>worth it when the process outlives a request and a repeat costs real money (<a href="#s35">slide 15</a>); plan the claim check early: agent payloads grow every turn.</p>
+    <div class="more"><a class="appx-link" href="#a7">Appendix: claim check</a></div>
+  </div>
+</section>
+<section class="slide divider" data-part="3" data-label="Owner" data-key="s23" id="s23" data-title="Who owns the long process: Temporal, Camunda and the rest">
+  <div class="stage">
+    <div class="num">03</div>
+    <h1>Who owns the long process: Temporal, Camunda and the rest</h1>
+    <div class="inpart">
+      <div>Code or model<small>Temporal and Camunda on ticket 302</small></div>
+      <div>Where the agent sits<small>a governed toolbox inside a process</small></div>
+      <div>Which layer, in which order<small>three schools, then the decision</small></div>
+    </div>
+  </div>
+</section>
+<section class="slide" data-part="3" data-key="s24" id="s24" data-title="Temporal keeps the process in code; Camunda in a model the business can read">
+  <div class="stage">
+    <p class="eyebrow">Part 3 · Code or model<span class="layer l-n8n" data-short="BPMN">Camunda · BPMN model</span><span class="layer l-sdk" data-short="Temporal">Python + Temporal SDK</span></p>
+    <h2>Temporal keeps the process in code; Camunda in a model the business can read</h2>
+    <svg class="nm" viewBox="0 0 780 215" style="max-height:26vh" role="img" aria-label="Ticket 302 as a BPMN process: a start event, an AI agent ad-hoc sub-process with two tools, a user task where the finance lead approves with a three-day boundary timer leading to escalation, a service task update_ticket, and an end event.">
+      <defs><marker id="ar24" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <circle class="nd" cx="26" cy="100" r="14"/><text class="tiny" x="26" y="135" text-anchor="middle">ticket</text>
+      <line class="ln" x1="40" y1="100" x2="68" y2="100" marker-end="url(#ar24)"/>
+      <rect class="zone" x="70" y="30" width="270" height="140" rx="14"/>
+      <text class="sm" x="205" y="52" text-anchor="middle">AI agent · ad-hoc sub-process</text>
+      <rect class="nd" x="86" y="74" width="114" height="40" rx="8"/><text class="tiny" x="143" y="99" text-anchor="middle">lookup_payments</text>
+      <rect class="nd" x="210" y="74" width="114" height="40" rx="8"/><text class="tiny" x="267" y="99" text-anchor="middle">propose_refund</text>
+      <text class="lbl2" x="205" y="140" text-anchor="middle">the model picks the tools</text>
+      <text class="tiny" x="205" y="161" text-anchor="middle">~ ad-hoc marker</text>
+      <line class="ln" x1="340" y1="100" x2="383" y2="100" marker-end="url(#ar24)"/>
+      <rect class="hub" x="385" y="76" width="140" height="48" rx="10"/><text class="sm" x="455" y="97" text-anchor="middle">Finance lead</text><text class="tiny" x="455" y="113" text-anchor="middle">approves · user task</text>
+      <circle class="nd" cx="455" cy="124" r="11"/><text class="tiny" x="455" y="128" text-anchor="middle">3d</text>
+      <line class="ln dash" x1="455" y1="135" x2="455" y2="168" marker-end="url(#ar24)"/><text class="tiny" x="466" y="155">timer: 3 days</text>
+      <rect class="nd" x="405" y="170" width="100" height="32" rx="8"/><text class="tiny" x="455" y="191" text-anchor="middle">escalate</text>
+      <line class="ln" x1="525" y1="100" x2="568" y2="100" marker-end="url(#ar24)"/>
+      <rect class="nd" x="570" y="76" width="140" height="48" rx="10"/><text class="sm" x="640" y="97" text-anchor="middle">update_ticket</text><text class="tiny" x="640" y="113" text-anchor="middle">worker checks the key</text>
+      <line class="ln" x1="710" y1="100" x2="738" y2="100" marker-end="url(#ar24)"/>
+      <circle class="nd" cx="754" cy="100" r="14" stroke-width="4"/>
+    </svg>
+    <table class="compact">
+      <tr><th></th><th>Temporal</th><th>Camunda 8</th></tr>
+      <tr><td>The process is</td><td>code in your language: workflow plus activities</td><td>a BPMN diagram run by the Zeebe engine</td></tr>
+      <tr><td>Who reads it</td><td>engineers</td><td>engineers, analysts, auditors: each instance visible in Operate</td></tr>
+      <tr><td>Durability</td><td>event history and replay</td><td>an append-only event log, replicated across servers (Raft)</td></tr>
+      <tr><td>Side effects</td><td>activities: at least once</td><td>job workers: at least once; the worker must be idempotent</td></tr>
+    </table>
+    <p class="so"><b>In practice</b>choose by who must read the process: only engineers → code (Temporal); analysts and auditors too → BPMN (Camunda). Either way the worker checks the key.</p>
+    <p class="watch"><span><b>BPMN</b>Business Process Model and Notation, an ISO standard for drawing executable processes</span><span><b>Raft, Paxos</b>consensus: a write counts once most servers stored it; Zeebe uses Raft</span><span><b>Zeebe</b>Camunda 8's engine</span><span><b>Operate</b>its web view of every running instance</span></p>
+  </div>
+</section>
+<section class="slide" data-part="3" data-key="s25" id="s25" data-title="In Camunda the agent picks tools inside one box; the diagram decides the rest">
+  <div class="stage">
+    <p class="eyebrow">Part 3 · Camunda and the agent<span class="layer l-n8n" data-short="BPMN">Camunda · BPMN model</span></p>
+    <h2>In Camunda the agent picks tools inside one box; the diagram decides the rest</h2>
+    <div class="cols">
+      <div class="card accent"><h3>Inside the box: the model decides</h3>
+        <p><b>Which tool to call next</b><br><span class="muted">the box is an ad-hoc sub-process; each activity in it is a tool</span></p>
+        <p><b>The tool's parameters</b><br><span class="muted"><code>fromAi()</code> marks what the model fills, such as the customer of <code>lookup_payments</code></span></p>
+      </div>
+      <div class="card"><h3>Around the box: the diagram decides</h3>
+        <p><b>The finance approval</b><br><span class="muted">a user task, visible to the business</span></p>
+        <p><b>Retries and failures</b><br><span class="muted">the engine retries each tool and raises an incident when retries run out</span></p>
+        <p><b>The write</b><br><span class="muted"><code>update_ticket</code> runs at least once: the key stays your code</span></p>
+      </div>
+    </div>
+    <p class="muted" style="margin-top:10px">Where the loop lives: in Temporal, your workflow code (<a href="#s16">slide 16</a>); in Camunda, the AI Agent connector.</p>
+    <p class="so"><b>In practice</b>put the agent inside the process, not the process inside the agent: give the model one box of tools, keep approvals, deadlines and writes on the diagram where the business can read them.</p>
+  </div>
+</section>
+<section class="slide" data-part="3" data-key="s26" id="s26" data-title="Three schools of durability differ in what you get besides recovery">
+  <div class="stage">
+    <p class="eyebrow">Part 3 · Three schools<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>Three schools of durability differ in what you get besides recovery</h2>
+    <table class="compact">
+      <tr><th></th><th>History and replay<br><span class="muted">Temporal, Restate</span></th><th>Saved step results<br><span class="muted">Inngest, Vercel Workflow DevKit</span></th><th>Checkpoints and snapshots<br><span class="muted">LangGraph, Trigger.dev, DBOS</span></th></tr>
+      <tr><td>Your code must</td><td><b>keep orchestration deterministic</b></td><td><b>put every effect inside a step</b></td><td><b>almost nothing</b><br><span class="muted">DBOS: deterministic outside steps</span></td></tr>
+      <tr><td>What is saved?</td><td><b>every event and result</b><br><span class="muted">in order</span></td><td><b>each step's result</b><br><span class="muted">by its id</span></td><td><b>a state snapshot</b><br><span class="muted">Trigger.dev: the whole process</span></td></tr>
+      <tr class="hl"><td>An audit journal?</td><td><b>yes</b><br><span class="muted">as a by-product</span></td><td><b>step history only</b><br><span class="muted">no event log</span></td><td><b>no</b></td></tr>
+      <tr><td>Who restarts the run?</td><td><b>the engine</b></td><td><b>the platform</b></td><td><b>your app</b><br><span class="muted">LangGraph, DBOS; Trigger.dev: its cloud</span></td></tr>
+    </table>
+    <p class="so"><b>In practice</b>every school restarts the run; pick by what else you need: an audit journal (replay) or the least change to your code (snapshots). In every school the outside effects stay idempotent by your key.</p>
+    <div class="more"><button data-detail="d-schools">Inngest, Restate, Trigger.dev, DBOS: one line each</button><a class="appx-link" href="#a8">Appendix: Inngest</a><a class="appx-link" href="#a9">Appendix: Restate</a></div>
+  </div>
+</section>
+<section class="slide" data-part="3" data-key="s36" id="s36" data-title="Choose the mode by who waits, not by how long it runs">
+  <div class="stage">
+    <p class="eyebrow">Part 3 · Interactive or background<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>Choose the mode by who waits, not by how long it runs</h2>
+    <div class="explain"><div><b>Problem</b>a long task looks like a reason to take an engine</div><div><b>Test</b>is someone waiting for this answer right now?</div><div><b>Result</b>what nobody waits for runs in the background: no time ceiling, the batch price</div></div>
+    <div class="cols3">
+      <div class="card"><h3>Interactive</h3><p><b>The user waits right now</b></p><p class="muted" style="font-size:clamp(14px,1.5vw,17px)">an answer, a hint, a short action; run length is a product limit: a faster, cheaper model fixes it, not an engine</p></div>
+      <div class="card"><h3>Background</h3><p><b>A "ready" notification is fine</b></p><p class="muted" style="font-size:clamp(14px,1.5vw,17px)">long research, reports, bulk processing; no time ceiling, and batch APIs cost 50% less</p></div>
+      <div class="card good"><h3>Hybrid</h3><p><b>A quick partial answer now, the full result later</b></p><p class="muted" style="font-size:clamp(14px,1.5vw,17px)">the full result is a background run with a notification; covers most product cases</p></div>
+    </div>
+    <p class="so"><b>In practice</b>before you choose an engine, check whether a change of mode removes the problem: what nobody waits for is cheaper in the background and at the batch price than wrapped in durability.</p>
+    <p class="watch"><span><b>Watch out</b>the most common mistake is keeping the user waiting where a notification would do: interactive mode loses the batch discount and needs the whole chain reliable in real time</span></p>
+    <div class="more"><a class="appx-link" href="#a11">Appendix: background and batch</a></div>
+  </div>
+</section>
+<section class="slide" data-part="3" data-key="s27" id="s27" data-title="Decide in four steps: wait or not, durable or not, which school, how to compose">
+  <div class="stage">
+    <p class="eyebrow">Part 3 · The decision<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>Decide in four steps: wait or not, durable or not, which school, how to compose</h2>
+    <table class="compact">
+      <tr><th>Step and question</th><th>If no</th><th>If yes</th></tr>
+      <tr><td><b>1 · Does the user wait right now?</b></td><td><b>Background and batch</b><br><span class="muted">notify when ready; 50% cheaper · <a href="#s36">slide 29</a></span></td><td><b>Go to step 2</b></td></tr>
+      <tr><td><b>2 · Longer than one HTTP request and more than a cent?</b></td><td><b>M4 is enough</b><br><span class="muted">retries and idempotency</span></td><td><b>Runs of minutes: checkpoints</b><br><span class="muted">on Postgres plus idempotent tools: the small-project default; beyond it, <a href="#s35">slide 15</a></span></td></tr>
+      <tr class="hl"><td><b>3 · Hours or days: which school?</b><br><span class="muted"><a href="#s26">slide 28</a></span></td><td colspan="2"><b>Audit history is a product</b> → Temporal <span class="muted">(Restate: fewer moving parts)</span><br><b>The business owns the process, human tasks</b> → Camunda<br><b>Event-driven, no audit</b> → Inngest</td></tr>
+      <tr><td><b>4 · Compose: one job per layer</b></td><td colspan="2"><b>Ticket 302:</b> the reasoning stays in the M4 graph, the refund with its two-day approval lives in the engine<br><span class="muted">Temporal's LangGraph plugin runs graph nodes as activities: preview Jul 2026, listed GA 30 Oct 2026</span></td></tr>
+    </table>
+    <p class="so"><b>In practice</b>if you cannot say in one sentence what a layer is responsible for, there is one layer too many: remove it before production.</p>
+    <div class="more"><a class="appx-link" href="#a11">Appendix: background and batch</a></div>
+  </div>
+</section>
+<section class="slide divider" data-part="4" data-label="Homework" data-key="s28" id="s28" data-title="Homework 5 and wrap-up">
+  <div class="stage">
+    <div class="num">04</div>
+    <h1>Homework 5 and wrap-up</h1>
+    <div class="inpart">
+      <div>The assignment<small>three parts, normal and advanced</small></div>
+      <div>From M4 to M5<small>what we look for in your submission</small></div>
+      <div>The talks<small>and the questions people often ask</small></div>
+    </div>
+  </div>
+</section>
+<section class="slide" data-part="4" data-key="s29" id="s29" data-title="Homework 5: an ADR, a seam, and a killed run with no double effect">
+  <div class="stage">
+    <p class="eyebrow">Part 4 · Homework<span class="layer l-graph" data-short="LangGraph">your M4 graph</span></p>
+    <h2>Homework 5: an ADR, a seam, and a killed run with no double effect</h2>
+    <table class="compact">
+      <tr><th>Part</th><th>What you do</th><th>What you hand in</th></tr>
+      <tr><td><b>1 · Stack</b></td><td>ADR on five axes; a narrow interface for one agent; one adapter</td><td><code>ADR.md</code>; a business-logic test that runs without a model</td></tr>
+      <tr><td><b>2 · Wrapper</b></td><td>choose the engine by the three school questions of <a href="#s27">slide 30</a>; every model call and outside request is its own unit of retry; a key on the writing tool; payload against the limits</td><td>the code; the boundary of the layer in one sentence</td></tr>
+      <tr><td><b>3 · Kill</b></td><td>kill the process mid-step and resume; a separate run with the writing tool; measure</td><td>logs of both runs; the payoff table with date, model and price</td></tr>
+    </table>
+    <p class="src">Order of work: measure time and tokens per node first, then stand up the engine on a two-step stub before your real step. Normal 5–7 h, advanced 8–10 h. Report in <code>report-m5.md</code> or <code>m5/report.md</code>, first line: normal or advanced; plus <code>process-log.md</code>.</p>
+    <p class="hwline"><b>Grading:</b> a negative payoff conclusion counts if your numbers support it; a log without a readable kill and resume point does not.</p>
+    <div class="more"><button data-detail="d-hw-levels">Normal and advanced</button><button data-detail="d-hw-fail">Five ways the experiment silently fails</button><a class="appx-link" href="#a10">Appendix: checkpointer settings</a></div>
+  </div>
+</section>
+<section class="slide" data-part="4" data-key="s30" id="s30" data-title="From M4 to M5: the same graph, now with proof that it survives a kill">
+  <div class="stage">
+    <p class="eyebrow">Part 4 · What we look for<span class="layer l-graph" data-short="LangGraph">your M4 graph</span></p>
+    <h2>From M4 to M5: the same graph, now with proof that it survives a kill</h2>
+    <table class="compact">
+      <tr><th></th><th>M4 gave you</th><th>M5 adds</th><th>We look for in your submission</th></tr>
+      <tr><td><b>The choice</b></td><td><b>LangGraph, as the course used it</b></td><td><b>An ADR</b><br><span class="muted">five axes, rejected options, the honest alternative</span></td><td><b>Every choice and rejection names its axis</b><br><span class="muted">and one condition says when you would switch</span></td></tr>
+      <tr><td><b>The framework</b></td><td><b>Graph code everywhere</b></td><td><b>A seam</b><br><span class="muted">one interface, one adapter</span></td><td><b>A test that passes with the framework blocked</b></td></tr>
+      <tr class="hl"><td><b>A crash</b></td><td><b>A checkpointer; the node repeats</b><br><span class="muted">resume by hand, paid calls again</span></td><td><b>A unit of retry per model call</b><br><span class="muted">a call journal or an engine</span></td><td><b>A log with a readable kill and resume</b><br><span class="muted">finished calls read back, not paid again</span></td></tr>
+      <tr><td><b>The write</b></td><td><b>A pause before the write</b></td><td><b>A key on the writing tool</b></td><td><b>A run where the write executes twice and lands once</b></td></tr>
+      <tr><td><b>The price</b></td><td><b>No payoff table</b></td><td><b>A payoff table</b><br><span class="muted">date, model, price</span></td><td><b>A conclusion your numbers support</b><br><span class="muted">a negative one counts</span></td></tr>
+    </table>
+    <div class="so"><b>In practice</b>we grade the evidence, not the engine: Temporal is not required. The course stand kept LangGraph checkpoints, added a call journal and a key, and showed it: after a kill 43% of the step paid again instead of 100%, one write.</div>
+    <div class="more"><button data-detail="d-demo3">The course stand's submission, in numbers</button></div>
+  </div>
+</section>
+<section class="slide" data-part="4" data-key="s32" id="s32" data-title="Worth watching: the talks behind this lecture">
+  <div class="stage">
+    <p class="eyebrow">After the lecture</p>
+    <h2>Worth watching: the talks behind this lecture</h2>
+    <div class="talks">
+      <div class="talk"><div class="tt"><a href="https://youtu.be/jc3kbZkuHTo" target="_blank" rel="noopener">The Human Is an Async API</a></div>
+        <div class="who">Melanie Warrick, Temporal · AI Engineer World's Fair 2026 · 19 min</div>
+        <p class="why2">Kill the worker, approve while it is offline, resume: part 2, demo 2.</p>
+        <div class="mo"><a href="https://youtu.be/jc3kbZkuHTo?t=484" target="_blank" rel="noopener"><b>8:04</b>wait and signal</a><a href="https://youtu.be/jc3kbZkuHTo?t=827" target="_blank" rel="noopener"><b>13:47</b>approve offline</a><a href="https://youtu.be/jc3kbZkuHTo?t=985" target="_blank" rel="noopener"><b>16:25</b>where to ask a human</a></div></div>
+      <div class="talk"><div class="tt"><a href="https://youtu.be/flf_IKnFYnE" target="_blank" rel="noopener">From Stateless Nightmares to Durable Agents</a></div>
+        <div class="who">Samuel Colvin, Pydantic · AI Engineer Code 2025 · 22 min</div>
+        <p class="why2">Pydantic AI on Temporal; a killed research run resumes; durable is not correct.</p>
+        <div class="mo"><a href="https://youtu.be/flf_IKnFYnE?t=246" target="_blank" rel="noopener"><b>4:06</b>record work, replay flow</a><a href="https://youtu.be/flf_IKnFYnE?t=426" target="_blank" rel="noopener"><b>7:06</b>kill the process</a><a href="https://youtu.be/flf_IKnFYnE?t=644" target="_blank" rel="noopener"><b>10:44</b>still wrong</a></div></div>
+      <div class="talk"><div class="tt"><a href="https://youtu.be/k8cnVCMYmNc" target="_blank" rel="noopener">Building Durable, Production-Ready Agents with OpenAI SDK and Temporal</a></div>
+        <div class="who">Cornelia Davis, Temporal · AI Engineer Code 2025 · workshop, 78 min</div>
+        <p class="why2">A hand-built loop moved onto workflows and activities, then the Agents SDK: part 2.</p>
+        <div class="mo"><a href="https://youtu.be/k8cnVCMYmNc?t=750" target="_blank" rel="noopener"><b>12:30</b>activities and workflows</a><a href="https://youtu.be/k8cnVCMYmNc?t=2146" target="_blank" rel="noopener"><b>35:46</b>kill the worker</a><a href="https://youtu.be/k8cnVCMYmNc?t=2543" target="_blank" rel="noopener"><b>42:23</b>safe side effects</a></div></div>
+      <div class="talk"><div class="tt"><a href="https://youtu.be/svCnShDvgQg" target="_blank" rel="noopener">Two Roads to Durable Agents: Replay vs. Snapshot</a></div>
+        <div class="who">Eric Allam, Trigger.dev · AI Engineer World's Fair 2025 · 17 min</div>
+        <p class="why2">The two schools side by side: part 3, <a href="#s26">slide 28</a>.</p>
+        <div class="mo"><a href="https://youtu.be/svCnShDvgQg?t=178" target="_blank" rel="noopener"><b>2:58</b>retry without charging twice</a><a href="https://youtu.be/svCnShDvgQg?t=534" target="_blank" rel="noopener"><b>8:54</b>choose the recovery path</a></div></div>
+      <div class="talk"><div class="tt"><a href="https://youtu.be/X1kp-ABIIxQ" target="_blank" rel="noopener">Your agent architecture has a half-life of 6 months</a></div>
+        <div class="who">Dan Farrelly, Inngest · AI Engineer World's Fair 2026 · 19 min</div>
+        <p class="why2">Prompts, models and execution change at different rates: part 1.</p>
+        <div class="mo"><a href="https://youtu.be/X1kp-ABIIxQ?t=174" target="_blank" rel="noopener"><b>2:54</b>three rates of change</a><a href="https://youtu.be/X1kp-ABIIxQ?t=577" target="_blank" rel="noopener"><b>9:37</b>the run outlives the sandbox</a></div></div>
+      <div class="talk"><div class="tt"><a href="https://youtu.be/KJ9eZYTWS1Y" target="_blank" rel="noopener">Events are the Wrong Abstraction for Your AI Agents</a></div>
+        <div class="who">Mason Egger, Temporal · AI Engineer World's Fair 2025 · 15 min</div>
+        <p class="why2">Why the workflow, not a chain of events, belongs at the centre: part 2.</p>
+        <div class="mo"><a href="https://youtu.be/KJ9eZYTWS1Y?t=282" target="_blank" rel="noopener"><b>4:42</b>scattered state</a><a href="https://youtu.be/KJ9eZYTWS1Y?t=682" target="_blank" rel="noopener"><b>11:22</b>workflow at the centre</a></div></div>
+    </div>
+    <div class="more"><button data-detail="d-qa">Questions people often ask</button><button data-detail="d-talks">Three more talks</button><button data-detail="d-reading">Reading: the distributed systems behind it</button></div>
+  </div>
+</section>
+<section class="slide divider" data-part="5" data-label="Appendix" data-main="false" data-key="a0" id="a0" data-title="Appendix: reference slides">
+  <div class="stage">
+    <div class="num">A</div>
+    <h1>Appendix: reference slides</h1>
+    <div class="inpart">
+      <div>Temporal in practice<small>the determinism trap, claim check</small></div>
+      <div>Leaving a framework<small>migration phases, MCP and A2A</small></div>
+      <div>The rest of the map<small>Python, TypeScript, vendor runtimes, Amazon Bedrock, Inngest, Restate, background and batch</small></div>
+      <div>The homework's traps<small>checkpointer settings</small></div>
+      <div>Distributed systems<small>the old names for what you saw</small></div>
+    </div>
+  </div>
+</section>
+<section class="slide" data-part="5" data-main="false" data-key="a1" id="a1" data-title="Calling the model from workflow code works once and breaks on the first replay">
+  <div class="stage">
+    <p class="eyebrow">Temporal · Determinism<span class="layer l-sdk" data-short="Temporal">Python + Temporal SDK</span></p>
+    <h2>Calling the model from workflow code works once and breaks on the first replay</h2>
+    <div class="cols">
+      <div><h3>Wrong: the call is inside the workflow</h3>
+<pre class="code sm"><span class="k">@workflow.run</span>
+<span class="k">async def</span> run(self, ticket):
+    reply = openai.chat.completions.create(...)
+    <span class="c"># first run: fine</span>
+    <span class="c"># replay: a new answer, another</span>
+    <span class="c"># command, a non-determinism error</span></pre></div>
+      <div><h3>Right: the call is an activity</h3>
+<pre class="code sm"><span class="k">@workflow.run</span>
+<span class="k">async def</span> run(self, ticket):
+    reply = <span class="k">await</span> workflow.execute_activity(
+        llm_step, messages, ...)
+    <span class="c"># replay: the result comes</span>
+    <span class="c"># from the history</span></pre></div>
+    </div>
+    <ul class="points">
+      <li>Replay-safe replacements exist<small>the clock differs on replay, so time comes from the history (<code>workflow.now()</code>); timers in the history; randomness fixed once</small></li>
+      <li>The Python SDK checks it for you<small>its sandbox re-imports the workflow module: our first demo version was refused for resolving a file path at import</small></li>
+      <li>A failed replay does not kill the run<small>the workflow task fails and the run stays open, stuck, until the code matches the history again</small></li>
+    </ul>
+    <p class="watch"><span><b>When it bites</b>after a worker restart in production, never on the first run in development</span></p>
+  </div>
+</section>
+<section class="slide" data-part="5" data-main="false" data-key="a2" id="a2" data-title="A migration runs in five phases and is confirmed by the same evals">
+  <div class="stage">
+    <p class="eyebrow">Leaving a framework<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>A migration runs in five phases and is confirmed by the same evals</h2>
+    <ol class="steps">
+      <li>Put the seam around the current framework.<small>Behaviour does not change; the only phase without risk, and you can do it now.</small></li>
+      <li>Clean the tools: implementations become plain functions; registration stays in the adapter.<small>The tools are portable even if the move is cancelled.</small></li>
+      <li>Write the target adapter and run both on the same inputs.<small>A difference found here is the cheapest one.</small></li>
+      <li>Switch traffic in shares, under observation.</li>
+      <li>Remove the old adapter once stable.<small>While it lives, a rollback is one setting.</small></li>
+    </ol>
+    <p class="watch"><span><b>Watch out</b>prompts tuned for one framework score differently on another: budget for prompt tuning, and confirm the move with the eval set you had before</span></p>
+  </div>
+</section>
+<section class="slide" data-part="5" data-main="false" data-key="a3" id="a3" data-title="MCP and A2A make tools and agent calls portable; state and orchestration stay bound">
+  <div class="stage">
+    <p class="eyebrow">Protocols<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>MCP and A2A make tools and agent calls portable; state and orchestration stay bound</h2>
+    <table class="compact">
+      <tr><th>Protocol</th><th>Makes portable</th><th>Does not cover</th></tr>
+      <tr><td><b>MCP</b></td><td>tools and data: your M1 server works under any framework</td><td>orchestration, state, memory</td></tr>
+      <tr><td><b>A2A</b></td><td>calls between agents on different frameworks, by declared skills, without sharing internals</td><td>the same: each agent's inside is opaque by design</td></tr>
+    </table>
+    <p class="src">MCP revision of 28 Jul 2026: protocol-level sessions removed in favour of server-issued handles, tasks became an extension, deprecations now get at least 12 months. A2A specification 1.0.0. Theory 5.1.</p>
+    <p class="watch"><span><b>MCP</b>Model Context Protocol</span><span><b>A2A</b>Agent2Agent protocol</span></p>
+  </div>
+</section>
+<section class="slide" data-part="5" data-main="false" data-key="a4" id="a4" data-title="Each Python neighbour answers a different question than LangGraph">
+  <div class="stage">
+    <p class="eyebrow">The Python camp<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>Each Python neighbour answers a different question than LangGraph</h2>
+    <table class="compact">
+      <tr><th>Framework</th><th>What it is</th><th>Pays with</th></tr>
+      <tr><td>CrewAI</td><td>Crews of roles; Flows with <code>@router</code>, Pydantic state, <code>@persist</code></td><td>autonomous crews are opaque when agents miscommunicate; moving to Flows is a new vocabulary</td></tr>
+      <tr><td>Pydantic AI</td><td>a typed single agent; <code>UsageLimits</code> including a cost limit</td><td>orchestration lives in a separate Harness package with a looser stability policy</td></tr>
+      <tr><td>LlamaIndex Workflows</td><td>event-driven steps over a strong index</td><td>the route is readable only through event types</td></tr>
+      <tr><td>Letta</td><td>long-lived agents with their own memory</td><td>the memory model dictates the whole architecture</td></tr>
+      <tr><td>DSPy</td><td>prompts optimised from examples and a metric</td><td>needs a labelled set and a metric</td></tr>
+    </table>
+    <p class="src">Theory 5.1, versions as of 7 Aug 2026: CrewAI 1.15.12, Pydantic AI 2.26.0.</p>
+  </div>
+</section>
+<section class="slide" data-part="5" data-main="false" data-key="a5" id="a5" data-title="A serverless function&#x27;s timeout ends long agent runs, whichever vendor runs it">
+  <div class="stage">
+    <p class="eyebrow">The TypeScript camp<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>A serverless function's timeout ends long agent runs, whichever vendor runs it</h2>
+    <div class="cols">
+      <div class="card"><h3>Two answers</h3><p><b>Vercel AI SDK 7</b> (25 Jun 2026): the interface layer and single agents; <code>WorkflowAgent</code> with durable execution; Node.js 22, ESM only.</p><p><b>Mastra:</b> agents, workflows, memory, evals and a server; core Apache 2.0, the <code>ee/</code> folders need a paid licence in production.</p></div>
+      <div class="card bad"><h3>The ceiling</h3><p>Vercel functions: 300 s by default, 800 s maximum on Pro and Enterprise (1,800 s in beta).</p><p class="muted">A run of minutes stops midway: tokens paid, no result. A longer timeout treats the symptom; moving the run into a durable layer (Workflow DevKit, Inngest, Restate, Temporal) removes it.</p></div>
+    </div>
+    <p class="src">Theory 5.1 and Vercel docs. The same ceiling applies to any stateless function.</p>
+  </div>
+</section>
+<section class="slide" data-part="5" data-main="false" data-key="a6" id="a6" data-title="A managed runtime takes the operations, not the security of your agent">
+  <div class="stage">
+    <p class="eyebrow">Vendor runtimes<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>A managed runtime takes the operations, not the security of your agent</h2>
+    <ul class="points">
+      <li>Runtimes are framework-neutral on purpose<small>an agent on LangGraph and one on Strands deploy to the same Bedrock AgentCore</small></li>
+      <li>AgentCore isolates each session in its own microVM<small>a microVM lives up to 8 hours and stops after 15 minutes idle by default; a longer run must resume on a new one</small></li>
+      <li>The responsibility line is explicit<small>the platform: VM isolation and patching; the team: agent code, IAM permissions, prompt-injection defence</small></li>
+    </ul>
+    <p class="so"><b>In practice</b>decide the framework and the runtime separately; merged into one choice, changing one forces changing the other.</p>
+    <p class="watch"><span><b>IAM</b>Identity and Access Management</span></p>
+    <div class="more"><a class="appx-link" href="#a13">Appendix: Amazon Bedrock as a whole</a></div>
+  </div>
+</section>
+<section class="slide" data-part="5" data-main="false" data-key="a13" id="a13" data-title="Amazon Bedrock is not one product: its parts sit in three of the four layers">
+  <div class="stage">
+    <p class="eyebrow">Amazon Bedrock<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>Amazon Bedrock is not one product: its parts sit in three of the four layers</h2>
+    <div class="explain"><div><b>What it is</b>AWS's managed service: models from several providers behind one API, inside your AWS account</div><div><b>Why teams pick it</b>data, IAM and the bill are already in AWS; changing the model means changing its ID</div><div><b>What it does not decide</b>the agent's architecture, idempotent tools, a run that waits days for approval</div></div>
+    <table class="compact">
+      <tr><th style="width:24%">Layer from <a href="#s7">slide 7</a></th><th style="width:24%">Bedrock part</th><th>What it gives you</th></tr>
+      <tr><td><b>Model SDK</b><br><span class="muted">how do I call the model?</span></td><td><b>Model access</b>, the Converse API</td><td>models from Anthropic, Amazon, Meta, Mistral AI, Cohere and others in one request format</td></tr>
+      <tr><td><b>Around the model call</b><br><span class="muted">not a layer of its own</span></td><td><b>Knowledge Bases</b>, <b>Guardrails</b></td><td>managed RAG: parsing, chunking, embeddings, vector store (M2); input and output filters that any model can use through ApplyGuardrail</td></tr>
+      <tr><td><b>Agent framework</b><br><span class="muted">where does my logic live?</span></td><td>your framework, or the <b>AgentCore harness</b></td><td>harness: model, tools and instructions declared in config; <b>Agents Classic</b> <span class="pill p-bad">maintenance</span> closed to new customers since 30 Jul 2026</td></tr>
+      <tr class="hl"><td><b>Managed runtime</b><br><span class="muted">who hosts and scales my runs?</span></td><td><b>AgentCore</b></td><td>Runtime (a microVM per session), Memory, Gateway (APIs and Lambda as tools, MCP), Identity, Observability, Code Interpreter, Browser; runs LangGraph, Strands, CrewAI</td></tr>
+    </table>
+    <p class="so"><b>In practice</b>take the parts one by one and keep the framework behind your seam (<a href="#s10">slide 10</a>); a microVM lives up to 8 hours by default, so ticket 302's three-day wait still needs a checkpointer or an engine (Part 2).</p>
+    <p class="watch"><span><b>Watch out</b>Agents Classic is <a href="#s5">slide 5</a> inside one vendor: a managed agent from Nov 2023, closed to new customers in Jul 2026; existing agents keep running</span></p>
+    <div class="more"><a class="appx-link" href="#a6">Appendix: runtime limits and responsibility</a></div>
+  </div>
+</section>
+<section class="slide" data-part="5" data-main="false" data-key="a7" id="a7" data-title="Claim check moves big payloads to storage and keeps a reference in the history">
+  <div class="stage">
+    <p class="eyebrow">Temporal · Claim check<span class="layer l-sdk" data-short="Temporal">Python + Temporal SDK</span></p>
+    <h2>Claim check moves big payloads to storage and keeps a reference in the history</h2>
+    <table class="compact">
+      <tr><th>Option</th><th>Default threshold</th><th>Status</th><th>When</th></tr>
+      <tr class="hl"><td>Built-in External Storage</td><td>256 KiB</td><td>public preview in all SDKs, an S3 driver included</td><td>the default path: set a threshold, write no codec</td></tr>
+      <tr><td>Your own codec</td><td>20 KB in the AI cookbook</td><td>working example, <code>endpoint_url</code> for MinIO</td><td>full control of format and storage</td></tr>
+      <tr><td>Datadog's codec</td><td>128 KB</td><td>its README says not for production</td><td>not for new projects</td></tr>
+    </table>
+    <p class="muted" style="font-size:15px;margin-top:10px">Run r11: the input of the second model call was 943 bytes against 500, because the whole conversation is sent again every turn. Near the event limit, a long conversation continues as a new run under the same workflow id (continue-as-new), carrying its state; keep the transcript outside the history.</p>
+    <p class="src">Theory 5.2. The 2 MB payload limit is fixed on Temporal Cloud; the 256 KiB threshold is yours to set: compare your payloads with the 2 MB limit, tune the 256 KiB threshold.</p>
+  </div>
+</section>
+<section class="slide" data-part="5" data-main="false" data-key="a8" id="a8" data-title="Inngest bills a run plus each step: five steps cost six executions">
+  <div class="stage">
+    <p class="eyebrow">Inngest<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>Inngest bills a run plus each step: five steps cost six executions</h2>
+    <div class="cols">
+      <ul class="points">
+        <li>Every <code>step.run</code> is a durable boundary<small>its result is stored; on a retry finished steps return it</small></li>
+        <li>No new infrastructure<small>each step is an HTTP request to your app</small></li>
+        <li>Long waits are cheap<small><code>step.sleep</code>, <code>step.waitForEvent</code>; <code>step.ai.infer</code> stops billing your server while the model thinks</small></li>
+      </ul>
+      <div class="card bad"><h3>The trap for agent loops</h3><p>A loop with retries makes tens of steps per run; the bill grows faster than traffic.</p><p class="muted">Pro: from $99 with 1 million executions a month, then $50 per million, cheaper at volume. The lever: bigger steps.</p></div>
+    </div>
+    <p class="src">inngest.com/pricing: “A function with 5 step.run() calls uses 6 executions total”, read 2026-12-03.</p>
+  </div>
+</section>
+<section class="slide" data-part="5" data-main="false" data-key="a9" id="a9" data-title="Restate deduplicates by an idempotency key and runs as one binary">
+  <div class="stage">
+    <p class="eyebrow">Restate<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>Restate deduplicates by an idempotency key and runs as one binary</h2>
+    <ul class="points">
+      <li>The same journal and replay as Temporal<small>so the determinism discipline stays; what you save is operations</small></li>
+      <li>A request with an idempotency key returns the first result or attaches to the running call<small>less hand-written protection around outside writes</small></li>
+      <li>State per key, one writer per key<small>two events about one ticket never start two competing agents</small></li>
+      <li>Integrations wrap existing agents<small>Vercel AI SDK (13 Nov 2025), Pydantic AI (2 Apr 2026)</small></li>
+    </ul>
+    <p class="watch"><span><b>Watch out</b>younger than Temporal and Inngest (1.0 in Jun 2024): look for your worst failure in its docs before you choose it</span></p>
+  </div>
+</section>
+<section class="slide" data-part="5" data-main="false" data-key="a10" id="a10" data-title="Two checkpointer settings make a kill experiment prove nothing">
+  <div class="stage">
+    <p class="eyebrow">Homework · LangGraph settings<span class="layer l-graph" data-short="LangGraph">LangGraph</span></p>
+    <h2>Two checkpointer settings make a kill experiment prove nothing</h2>
+    <table class="compact">
+      <tr><th>Setting</th><th>What happens after a kill</th></tr>
+      <tr><td><code>durability="exit"</code></td><td>the snapshot is written only when the run ends: nothing to resume from</td></tr>
+      <tr><td><code>InMemorySaver</code></td><td>the state dies with the process</td></tr>
+      <tr class="hl"><td><code>SqliteSaver</code> or <code>PostgresSaver</code> and <code>durability="sync"</code></td><td>a snapshot after every step: the experiment can work</td></tr>
+    </table>
+    <p class="src"><code>durability</code> is set per call (<code>invoke</code>, <code>stream</code>), not in <code>compile()</code> (M3). The course stand prints both settings as a preflight line in every log.</p>
+    <p class="watch"><span><b>Watch out</b>Trigger.dev self-hosted has no snapshots or warm starts: the homework experiment does not reproduce on it</span></p>
+  </div>
+</section>
+<section class="slide" data-part="5" data-main="false" data-key="a11" id="a11" data-title="Work nobody waits for goes to the background and to the batch price">
+  <div class="stage">
+    <p class="eyebrow">Background modes<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>Work nobody waits for goes to the background and to the batch price</h2>
+    <table class="compact">
+      <tr><th>Provider</th><th>Discount</th><th>Deadline</th><th>Batch size</th></tr>
+      <tr><td>OpenAI Batch API</td><td>50%</td><td>within 24 hours</td><td>up to 50,000 requests, 200 MB per file</td></tr>
+      <tr><td>Anthropic Message Batches</td><td>50%</td><td>most under an hour; expires after 24 hours</td><td>up to 100,000 requests or 256 MB</td></tr>
+    </table>
+    <ul class="points">
+      <li>Good candidates<small>eval sets (module 6), labelling, synthetic data, nightly recomputation; slicing the load to the batch size is a design decision</small></li>
+      <li>The discount stacks with prompt caching (module 2), hits are best effort<small>batch requests run in parallel and in any order: Anthropic reports 30% to 98% hits and suggests the 1-hour cache, since a batch can run longer than 5 minutes</small></li>
+      <li>Schedules belong to the engine<small>interval or calendar spec, offset, pause, backfill (catch-up runs) and jitter (a random start offset); without jitter all night runs start in the same second and hit Temporal Cloud's 10 schedule requests per second per namespace</small></li>
+      <li>Background work needs its own alert<small>no user is there to notice a run that never finished</small></li>
+    </ul>
+    <p class="src">Theory 5.2; OpenAI and Anthropic batch docs; Anthropic prompt caching docs; docs.temporal.io/schedule and /cloud/limits, read 2026-12-06.</p>
+  </div>
+</section>
+<section class="slide" data-part="5" data-main="false" data-key="a12" id="a12" data-title="Old names for what you saw: durable execution reuses decades of distributed systems">
+  <div class="stage">
+    <p class="eyebrow">Distributed systems<span class="layer l-concept">Concept · any stack</span></p>
+    <h2>Old names for what you saw: durable execution reuses decades of distributed systems</h2>
+    <table class="compact">
+      <tr><th>Concept</th><th>In this lecture</th><th>Where to read</th></tr>
+      <tr><td>Exactly once (effectively once) = at least once + idempotence</td><td><a href="#s33">slide 22</a>, demo 2</td><td>Kleppmann, DDIA</td></tr>
+      <tr><td>End-to-end argument</td><td><a href="#s33">slide 22</a></td><td>Saltzer, Reed, Clark, 1984</td></tr>
+      <tr><td>Failure detectors: slow or dead?</td><td>heartbeat, <a href="#s16">slide 16</a>, demo 1</td><td>DDIA, on unreliable networks</td></tr>
+      <tr><td>Event sourcing, deterministic replay of a log</td><td><a href="#s17">slide 17</a></td><td>DDIA; Kreps, “The Log”, 2013</td></tr>
+      <tr><td>Schema evolution: old data, new code</td><td>versioned workflow code, <a href="#s19">slide 19</a></td><td>DDIA, on encoding and evolution</td></tr>
+      <tr><td>Consensus</td><td>Raft in Zeebe, <a href="#s24">slide 26</a></td><td>Ongaro and Ousterhout, 2014</td></tr>
+      <tr><td>Sagas and compensation</td><td><a href="#s34">slide 23</a></td><td>Garcia-Molina and Salem, 1987</td></tr>
+      <tr><td>Unreliable clocks</td><td><code>workflow.now()</code>, <a href="#a1">appendix</a></td><td>DDIA, on time and order</td></tr>
+    </table>
+    <p class="src">What AI changes: the model's answer is non-deterministic and costs money, so it is recorded as an input to the log rather than recomputed; payloads grow with the conversation; a human makes waits last days.</p>
+    <p class="watch"><span><b>DDIA</b>“Designing Data-Intensive Applications”, Martin Kleppmann; the second edition with Chris Riccomini</span></p>
+  </div>
+</section>
+
+
+
+</main>
+
+<footer class="bottom">
+  <span class="keys">← → slides · 1–9 details · T theme · F full screen</span>
+  <div class="nav">
+    <button class="btn" id="prevBtn" aria-label="Previous slide">←</button>
+    <span class="counter" id="counter"></span>
+    <button class="btn" id="nextBtn" aria-label="Next slide">→</button>
+  </div>
+  <!-- Route note, shown only when the deck has an appendix. -->
+  <span id="modeNote" data-route="55-minute route" data-appendix="Appendix · reference slides"></span>
+</footer>
+
+<dialog id="modal"><div class="dh"><h3 id="modalTitle"></h3><button class="btn" id="modalClose">Close<kbd>Esc</kbd></button></div><div class="db" id="modalBody"></div></dialog>
+
+
+<!-- ============ DETAILS (opened by data-detail="<id>") ============ -->
+
+
+
+<template id="d-wfcode" data-title="The workflow code of the demo">
+<pre class="code"><span class="c"># demo/01-temporal-agent/workflow.py, shortened</span>
+<span class="k">@workflow.defn</span>
+<span class="k">class</span> RefundTicket:
+    <span class="k">@workflow.run</span>
+    <span class="k">async def</span> run(self, ticket):
+        <span class="k">for</span> _ <span class="k">in</span> range(4):            <span class="c"># loop cap: code</span>
+            msg = <span class="k">await</span> workflow.execute_activity(
+                llm_step, messages, ...)  <span class="c"># model decides</span>
+            <span class="c"># a tool call → execute_activity(lookup_payments)</span>
+            <span class="c"># propose_refund → proposal = its args</span>
+        <span class="k">await</span> workflow.wait_condition(   <span class="c"># up to 3 days;</span>
+            <span class="c"># self.decision is set by the approval signal</span>
+            <span class="k">lambda</span>: self.decision, timeout=timedelta(days=3))
+        <span class="k">await</span> workflow.execute_activity(
+            update_ticket, {<span class="s">"key"</span>: key, **proposal})
+            <span class="c"># key = workflow id + step name</span></pre>
+  <p>Shortened from <code>demo/01-temporal-agent/workflow.py</code>. Every call that touches the world is <code>workflow.execute_activity</code>; the loop cap, the 3-day wait and the key are plain code in the workflow. <code>self.decision</code> is set by the approval signal; <code>proposal</code> is the arguments of the model's <code>propose_refund</code> call.</p>
+</template>
+
+<template id="d-saga" data-title="The saga in code">
+<pre class="code"><span class="c"># illustrative extension of ticket 302, not in the demo</span>
+undo = []
+<span class="k">try</span>:
+    <span class="k">await</span> workflow.execute_activity(create_credit_note, ...)
+    undo.append(void_credit_note)
+    <span class="k">await</span> workflow.execute_activity(refund_payment, ...)
+    <span class="c"># the provider answers: card closed, a final error</span>
+    <span class="k">await</span> workflow.execute_activity(update_ticket, ...)
+<span class="k">except</span> ActivityError:
+    <span class="k">for</span> step <span class="k">in</span> reversed(undo):
+        <span class="k">await</span> workflow.execute_activity(step, ...)
+    <span class="k">await</span> workflow.execute_activity(escalate, ...)</pre>
+  <p>In Temporal the saga is plain workflow code: each finished step appends its compensation to <code>undo</code>; <code>ActivityError</code> reaches the workflow only after an activity has used up its retries, so the <code>except</code> branch handles a final failure, not a blip. The names <code>create_credit_note</code>, <code>void_credit_note</code>, <code>refund_payment</code> and <code>escalate</code> are illustrative; the demo has only <code>update_ticket</code>.</p>
+</template>
+
+<template id="d-trap" data-title="The determinism trap">
+<pre class="code"><span class="c"># wrong: the model call is inside workflow code</span>
+reply = openai.chat.completions.create(...)     <span class="c"># replay → new answer → error</span>
+
+<span class="c"># right: the model call is an activity</span>
+reply = <span class="k">await</span> workflow.execute_activity(llm_step, messages, ...)</pre>
+  <p>On replay the workflow must issue the same commands as the history recorded. A model call in workflow code gives a new answer, the next command differs, and the workflow task fails with a non-determinism error. The run stays open but stops moving until the code matches the history.</p>
+  <p>Also forbidden in workflow code: network, files, the system clock, random numbers. Use <code>workflow.now()</code>, timers and values fixed once. The Python SDK's sandbox enforces part of this: it refused the first version of the demo, which resolved a file path when the workflow module was imported.</p>
+  <p><b>Deploys are the same trap.</b> Changing workflow code under runs that are still waiting replays their old history against new code. Version it: pin old runs to the old worker build (Temporal Worker Versioning) or branch with a patch marker. Catch it before production: replay saved histories against the new code in CI, and use the time-skipping test server so a 3-day timer takes milliseconds.</p>
+</template>
+
+<template id="d-demo1" data-title="Demo 1 · commands and recorded output">
+  <p><code>m5-ilya/demo/m5-demo.sh 1</code> runs these steps one per Enter; <code>m5-demo.sh rehearse</code> runs demos 1 and 2 end to end.</p>
+<pre class="code"><span class="c">$ agent.py worker-bg; agent.py start; agent.py kill-worker; agent.py worker-bg</span>
+<span class="c">$ agent.py journal          # run r11, 2026-12-03, gpt-4o-mini</span>
+13:47:34  llm_step         attempt=1  start  turn=1
+13:47:36  llm_step         attempt=1  done   asks=lookup_payments tokens=170+17
+13:47:36  lookup_payments  attempt=1  start  customer=acme-team
+          <span class="c">← worker killed with SIGKILL, a new worker started</span>
+13:47:43  lookup_payments  attempt=2  start  customer=acme-team
+13:47:58  lookup_payments  attempt=2  done   rows=2
+13:47:58  llm_step         attempt=1  start  turn=2
+13:48:01  llm_step         attempt=1  done   asks=propose_refund tokens=266+38
+<span class="c">$ agent.py status</span>
+waiting for a human: refund pay_8812</pre>
+  <p>Turn 1 was never asked again: the new worker read its result from the history. The interrupted <code>lookup_payments</code> ran again whole, as attempt 2, after its 3-second heartbeat timeout. The journal is written by the activities themselves; workflow code writes nothing.</p>
+  <p class="muted">Saved: demo/01-temporal-agent/recorded/journal-r11.txt and history-r11.txt. Fallback without a key: DEMO_SCRIPTED=1.</p>
+</template>
+
+<template id="d-demo2" data-title="Demo 2 · commands and recorded output">
+  <p><code>m5-ilya/demo/m5-demo.sh 2</code>, continuing the run of demo 1. On stage the workflow id is <code>ticket-302</code>; the recorded run below used <code>ticket-r11</code>.</p>
+<pre class="code"><span class="c">$ agent.py kill-worker; agent.py approve</span>
+approval signal sent to ticket-302
+<span class="c">$ temporal workflow show -w ticket-302 | tail -3</span>
+   23  TimerStarted
+   24  WorkflowExecutionSignaled
+   25  WorkflowTaskScheduled
+<span class="c">$ agent.py worker-bg --crash-after-write; agent.py worker-bg; agent.py journal | tail -4</span>
+13:48:17  update_ticket    attempt=1  start  key=ticket-r11:update_ticket
+13:48:17  update_ticket    attempt=1  WROTE  then=worker-dies-before-reporting
+13:48:23  update_ticket    attempt=2  start  key=ticket-r11:update_ticket
+13:48:23  update_ticket    attempt=2  skip   reason=key-already-written
+<span class="c">$ agent.py outbox; agent.py result</span>
+('ticket-r11:update_ticket', 302, 'pay_8812', 'I have identified a duplicate payment ...')
+{'result': 'refund pay_8812 already written', 'ticket': 302}</pre>
+  <p>The server never heard back from attempt 1, so after the 5-second timeout it retried the activity on the healthy worker. Without the key the outbox would have two rows (M3 demo 2 showed that on LangGraph).</p>
+</template>
+
+
+<template id="d-schools" data-title="Inngest, Restate, Trigger.dev, DBOS">
+  <ul>
+    <li><b>Inngest:</b> functions run on events; each <code>step.run</code> is memoised by its id; no cluster. Limits: 1,000 steps per function, 32 MB of run state, 4 MB per step result. A run plus each step is billed.</li>
+    <li><b>Restate:</b> the journal and replay of Temporal in one Rust binary; built-in deduplication by idempotency key; state per key with one writer.</li>
+    <li><b>Trigger.dev v4:</b> snapshots the whole process at wait points; plain TypeScript, no named steps; snapshots and warm starts only in its cloud.</li>
+    <li><b>DBOS:</b> a library that writes a step journal into your own Postgres; one write per step; for distributed recovery the vendor recommends its Conductor service.</li>
+  </ul>
+  <p class="muted">Theory 5.2. Appendix slides on Inngest and Restate.</p>
+</template>
+
+<template id="d-hw-levels" data-title="Homework 5 · normal and advanced">
+  <table>
+    <tr><th>Item</th><th>Normal</th><th>Advanced adds</th></tr>
+    <tr><td>ADR</td><td>five axes, one rejected option, honest alternative, price</td><td>a second rejected option tied to its axis</td></tr>
+    <tr><td>Seam</td><td>one agent behind a narrow interface</td><td>a second agent behind the same interface</td></tr>
+    <tr><td>Fake-adapter test</td><td>business logic passes without a model</td><td>a list of places where a framework type leaks through a return value</td></tr>
+    <tr><td>Limits</td><td>the largest payload checked against the docs</td><td>at what run size the history ceiling is hit; a claim-check decision</td></tr>
+    <tr><td>Idempotency key</td><td>on one writing tool</td><td>on every writing tool</td></tr>
+    <tr><td>Kill test</td><td>one kill plus a separate run with the writing tool</td><td>a second kill between two calls inside the long step</td></tr>
+    <tr><td>Measurement</td><td>the payoff table and a conclusion</td><td>the layer's overhead in money</td></tr>
+    <tr><td>Templates and prompts</td><td>take them and adapt</td><td>write your own first, then compare</td></tr>
+  </table>
+  <p>Both levels: three parts, <code>process-log.md</code> with three entries of five points (task, plan, prompts, what went wrong, result), submitted in the private course repository. The deadline comes before M6 starts.</p>
+</template>
+
+<template id="d-hw-fail" data-title="Five ways the experiment silently fails">
+  <ol>
+    <li><b><code>durability="exit"</code> on the LangGraph path:</b> the snapshot is written only at the end; after the kill there is nothing to resume.</li>
+    <li><b><code>InMemorySaver</code>:</b> the state dies with the process.</li>
+    <li><b>A write without an idempotency key:</b> the engine guarantees at least once and retries a call that did not report back; the effect doubles.</li>
+    <li><b>Payloads not checked:</b> the claim-check threshold and the hard history limit are different numbers, and the first fires long before the second.</li>
+    <li><b>Trigger.dev chosen for a fully local path:</b> self-hosted has no snapshots, so part 3 does not reproduce.</li>
+  </ol>
+  <p>Also not accepted: a log where the kill and resume point cannot be found; a measurement without date, model and price per million tokens.</p>
+</template>
+
+<template id="d-demo3" data-title="The course stand's M5 submission, in numbers">
+  <p>Saved logs of <code>Smart-Technical-Support/m5</code>, 2026-10-17.</p>
+<pre class="code"><span class="c"># m5/runs/20261017-1840-midstep-kill-ticket-301-clean-off-on-midcall.log</span>
+off@verify2: wasted (billed, thrown away) 2 calls; replayed from the journal 0;
+             paid after the resume = 100 % of the step
+on@verify2:  wasted 0 calls; replayed from the journal 3;
+             paid after the resume = 43 % of the step; one write: True
+
+<span class="c"># m5/runs/20261017-2014-key-double-call-at-the-server.log</span>
+call 1: OK, idempotent_replay=False
+call 2: OK, idempotent_replay=True     <span class="c"># same key: the stored result</span>
+call 3: REFUSED IDEMPOTENCY_KEY_REUSED <span class="c"># same key, another answer</span></pre>
+  <p>Payoff, as the stand reports it: the journal saves 42–57% of the killed step on three tickets; checkpoints alone save nothing inside the node. In money on gpt-4o-mini a crash costs about USD 0.0008 more without the journal, so the layer pays only with frequent crashes or Opus-class prices: a negative conclusion with numbers, which the assignment accepts.</p>
+  <p class="muted">The stand chose LangGraph checkpoints plus its own call journal, not Temporal: the three questions gave "no" for audit, events and long waits. Its runs are 6–30 s.</p>
+</template>
+
+<template id="d-reading" data-title="Reading: the distributed systems behind durable execution">
+  <ul>
+    <li><a href="https://www.oreilly.com/library/view/designing-data-intensive-applications/9781098119058/" target="_blank" rel="noopener">Designing Data-Intensive Applications</a>, Martin Kleppmann and Chris Riccomini, second edition, 2026 (<a href="https://dataintensive.net/" target="_blank" rel="noopener">the book's site</a>). The chapters on unreliable networks and clocks, consistency and consensus, encoding and evolution, and stream processing, where exactly-once becomes effectively once.</li>
+    <li><a href="https://web.mit.edu/Saltzer/www/publications/endtoend/endtoend.pdf" target="_blank" rel="noopener">End-to-End Arguments in System Design</a>, Saltzer, Reed, Clark, 1984. Why the idempotency key belongs to the receiver.</li>
+    <li><a href="https://www.cs.cornell.edu/andru/cs711/2002fa/reading/sagas.pdf" target="_blank" rel="noopener">Sagas</a>, Garcia-Molina and Salem, SIGMOD 1987. Long transactions as steps with compensations.</li>
+    <li><a href="https://www.linkedin.com/blog/engineering/distributed-systems/log-what-every-software-engineer-should-know-about-real-time-datas-unifying" target="_blank" rel="noopener">The Log: What every software engineer should know about real-time data's unifying abstraction</a>, Jay Kreps, 2013. The log as the source of truth, the idea under every event history.</li>
+    <li><a href="https://raft.github.io/raft.pdf" target="_blank" rel="noopener">In Search of an Understandable Consensus Algorithm</a>, Ongaro and Ousterhout, 2014. Raft, the consensus inside Zeebe.</li>
+  </ul>
+  <p class="muted">The appendix slide “Old names for what you saw” maps each idea to a slide of this lecture.</p>
+</template>
+
+<template id="d-qa" data-title="Questions people often ask">
+  <h4>Our project is small. Do we need Temporal?</h4>
+  <p>Usually not. If your agent is on LangGraph and runs take minutes, a Postgres or SQLite checkpointer with <code>durability="sync"</code> plus idempotent writes is the default. Bring in an engine when a run waits hours for outside events or an audit history is a requirement.</p>
+  <h4>Temporal or Camunda?</h4>
+  <p>Ask who owns the process. Engineers who want it in code: Temporal. A business process with analysts, auditors and human tasks, drawn and changed as a diagram: Camunda. Both run effects at least once, so idempotency is yours either way.</p>
+  <h4>Can LangGraph and Temporal work together?</h4>
+  <p>Yes, and it is the common shape: the graph does the reasoning inside, the engine owns the long process outside. Temporal ships a LangGraph plugin that runs graph nodes as activities.</p>
+  <h4>Where do MCP tools fit in the seam?</h4>
+  <p>Three separate things: the implementation is a plain function, the schema registration sits in the adapter, MCP is the transport. The function does not know which of the two calls it.</p>
+  <h4>Does durable execution make the agent more reliable in its answers?</h4>
+  <p>No. It makes the run reliable: finished steps are kept, interrupted ones retried. A wrong answer is kept just as faithfully; quality is measured with evals in module 6.</p>
+</template>
+
+<template id="d-talks" data-title="Three more talks">
+  <ul>
+    <li><a href="https://youtu.be/1izYWsokr9s" target="_blank" rel="noopener">Scaling AI agents without breaking reliability</a>, Preeti Somal, Temporal · World's Fair 2025 · 15 min. A short introduction: reliability out of the business logic. Chapter “A workflow is application code”.</li>
+    <li><a href="https://youtu.be/kmV-qg4uoNI" target="_blank" rel="noopener">Building durable Agents with Workflow DevKit and AI SDK</a>, Peter Wielander, Vercel · Code 2025 · workshop, 70 min. The TypeScript path. Chapters “Pause for approval” and “Design side effects for retries”.</li>
+    <li><a href="https://youtu.be/s4r6nk5WsZw" target="_blank" rel="noopener">MCP Tasks (async)</a>, Cornelia Davis, Temporal · World's Fair 2026 · 24 min. A task must outlive its connection: the bridge from module 1. Chapter “A submission survives the missing processes”.</li>
+  </ul>
+</template>
+
+<script>
+(function(){
+  const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+  const all=$$(".slide"), appx=$("#appxBtn"), note=$("#modeNote");
+  const keyOf=s=>s.dataset.key||s.id||"";
+  const isAppx=s=>s.dataset.main==="false";
+  const hasAppx=all.some(isAppx);
+  // The lecture route is every slide without data-main="false"; the Appendix button shows the rest.
+  let mode="main", shown=[], parts=[], i=0, back="";
+
+  function rebuild(key){
+    shown=all.filter(s=>isAppx(s)===(mode==="appx"));
+    parts=[];
+    shown.forEach((s,k)=>{ if(s.classList.contains("divider")) parts.push({p:+s.dataset.part,label:s.dataset.label,at:k,a:isAppx(s)}); });
+    // Each lecture part tab lists the code levels its slides use, in order of first use, read from the eyebrow
+    // layer labels (data-short, else the text). Concept labels add nothing; a deck without labels shows none.
+    const levels=(p,n)=>{ const seen=new Map(), end=n+1<parts.length?parts[n+1].at:shown.length;
+      shown.slice(p.at,end).forEach(s=>s.querySelectorAll(".eyebrow .layer:not(.l-concept)").forEach(l=>{
+        const c=[...l.classList].find(x=>x.startsWith("l-")); if(c&&!seen.has(c)) seen.set(c,l.dataset.short||l.textContent); }));
+      return p.a||!seen.size?"":`<span class="lay">${[...seen].map(([c,t])=>`<span class="layer ${c}">${t}</span>`).join("<i>→</i>")}</span>`; };
+    $("#tracker").innerHTML=parts.map((p,n)=>`<button data-part="${p.p}"><b>${p.a?"A":p.p}</b>${p.label}${levels(p,n)}</button>`).join("");
+    $$("#tracker button").forEach(b=>b.onclick=()=>jumpTo(b.dataset.part));
+    if(appx){ appx.hidden=!hasAppx; appx.textContent=mode==="appx"?"Back to the lecture":"Appendix"; appx.classList.toggle("mode-on",mode==="appx"); }
+    if(note) note.textContent=hasAppx?(mode==="appx"?note.dataset.appendix:note.dataset.route)||"":"";
+    const at=shown.findIndex(s=>key&&keyOf(s)===key);
+    show(at<0?0:at);
+  }
+  function jumpTo(p){ const d=parts.find(x=>x.p===+p); if(d) show(d.at); }
+  $$("[data-goto]").forEach(b=>b.onclick=()=>jumpTo(b.dataset.goto));
+  if(appx) appx.onclick=()=>{
+    if(mode==="main"){ back=keyOf(shown[i]); mode="appx"; rebuild(""); }
+    else { mode="main"; rebuild(back||keyOf(all.filter(s=>!isAppx(s)).pop())); }
+  };
+
+  // A code block wider than its column would scroll sideways: shrink its font in small steps until it fits.
+  // Columns stop growing at the stage's max width while the font still grows, so long lines break on big screens.
+  function fitCode(sl){
+    sl.querySelectorAll("pre.code").forEach(p=>{ p.style.fontSize=""; let fs=parseFloat(getComputedStyle(p).fontSize);
+      while(p.scrollWidth>p.clientWidth+1&&fs>10.5){ fs-=.5; p.style.fontSize=fs+"px"; } });
+  }
+  window.fitCode=fitCode;
+  addEventListener("resize",()=>{ if(shown[i]) fitCode(shown[i]); });
+  function show(k){
+    i=Math.max(0,Math.min(shown.length-1,k));
+    const cur=shown[i], p=+cur.dataset.part;
+    all.forEach(s=>s.classList.toggle("on",s===cur));
+    fitCode(cur);
+    $("#counter").textContent=(i+1)+" / "+shown.length;
+    $("#progress").style.width=((i+1)/shown.length*100)+"%";
+    $$("#tracker button").forEach(b=>{ const bp=+b.dataset.part; b.classList.toggle("on",bp===p); b.classList.toggle("done",bp<p); });
+    cur.scrollTop=0;
+    // The hash is the slide key, so links and screenshots survive reordering.
+    const h="#"+(keyOf(cur)||(i+1));
+    if(location.hash!==h) history.replaceState(null,"",h);
+  }
+  function go(d){ show(i+d); }
+
+  function openDetail(id){
+    const tpl=document.getElementById(id); if(!tpl) return;
+    $("#modalTitle").textContent=tpl.dataset.title||"";
+    const body=$("#modalBody"); body.innerHTML=""; body.appendChild(tpl.content.cloneNode(true));
+    const m=$("#modal"); if(typeof m.showModal==="function") m.showModal(); else m.setAttribute("open","");
+  }
+  function closeModal(){ const m=$("#modal"); if(m.open){ if(typeof m.close==="function") m.close(); else m.removeAttribute("open"); } }
+
+  document.addEventListener("click",e=>{
+    const b=e.target.closest("[data-detail]"); if(b){ openDetail(b.dataset.detail); return; }
+    const o=e.target.closest("[data-open]"); if(o){ window.open(o.dataset.open,"_blank","noopener"); }
+  });
+  $("#modalClose").onclick=closeModal;
+  $("#modal").addEventListener("click",e=>{ if(e.target.id==="modal") closeModal(); });
+  $("#prevBtn").onclick=()=>go(-1);
+  $("#nextBtn").onclick=()=>go(1);
+
+  function toggleTheme(){ const r=document.documentElement; const dark=r.dataset.theme?r.dataset.theme==="dark":matchMedia("(prefers-color-scheme: dark)").matches; r.dataset.theme=dark?"light":"dark"; try{localStorage.setItem("deck-theme",r.dataset.theme)}catch(e){} }
+  $("#themeBtn").onclick=toggleTheme;
+
+  document.addEventListener("keydown",e=>{
+    if(e.metaKey||e.ctrlKey||e.altKey) return;
+    if($("#modal").open){ if(e.key==="Escape") closeModal(); return; }
+    const k=e.key;
+    if(k==="ArrowRight"||k==="PageDown"||k===" "){ e.preventDefault(); go(1); }
+    else if(k==="ArrowLeft"||k==="PageUp"){ e.preventDefault(); go(-1); }
+    else if(k==="Home"){ show(0); }
+    else if(k==="End"){ show(shown.length-1); }
+    else if(k==="t"||k==="T"){ toggleTheme(); }
+    else if(k==="f"||k==="F"){ if(!document.fullscreenElement) document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen(); else document.exitFullscreen(); }
+    else if(/^[1-9]$/.test(k)){ const btns=shown[i].querySelectorAll(".more button"); const b=btns[+k-1]; if(b) b.click(); }
+  });
+
+  try{ const th=localStorage.getItem("deck-theme"); if(th) document.documentElement.dataset.theme=th; }catch(e){}
+  // #key opens that slide (switching to the appendix if needed); a bare number is a position in the lecture route.
+  function fromHash(){
+    const h=decodeURIComponent(location.hash.slice(1));
+    let el=h&&all.find(s=>keyOf(s)===h);
+    if(!el&&/^\d+$/.test(h)) el=all.filter(s=>!isAppx(s))[+h-1];
+    const m=el&&isAppx(el)?"appx":"main";
+    // Following a link into the appendix remembers the slide you left, so "Back to the lecture" returns there.
+    if(m==="appx"&&mode==="main"&&shown[i]) back=keyOf(shown[i]);
+    if(m!==mode||!shown.length){ mode=m; rebuild(el?keyOf(el):""); }
+    else if(el) show(shown.indexOf(el));
+  }
+  window.addEventListener("hashchange",fromHash);
+  fromHash();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+journal.log
+outbox.sqlite
+worker.pid
+worker.log
+__pycache__/

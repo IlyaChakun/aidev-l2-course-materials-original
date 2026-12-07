@@ -1,0 +1,34 @@
+# Demo 2 · the human answers while no worker is running; the write happens once. Continues the run of demo 1.
+@env $STS/.env
+
+# What: stops the only worker.
+# Point: the run is parked on the server; no process is alive anywhere, exactly as during a three-day wait for finance.
+$PY agent.py kill-worker
+
+# What: the finance lead approves the refund. The approval is a signal sent to the run.
+# Point: the server accepts and stores it even though no worker exists; nothing is lost because nobody was listening.
+$PY agent.py approve
+
+# What: prints the last events of the run's history straight from the server.
+# Point: TimerStarted is the 3-day deadline; WorkflowExecutionSignaled is the approval, recorded with no worker alive.
+temporal workflow show -w ticket-302 | tail -6
+
+# What: starts a worker that writes the ticket and then dies before it can tell the server it succeeded.
+# Point: the most dangerous moment of any integration: the effect happened, the caller never heard back.
+$PY agent.py worker-bg --crash-after-write
+
+# What: waits until the write has happened (up to about 10 s: the server first lets the dead worker's task time out), then shows the last journal lines.
+# Point: update_ticket attempt=1 WROTE: the row is in the outbox, but the server still thinks the step is unfinished.
+$PY agent.py journal --wait 'update_ticket +attempt=1 +WROTE' --tail 3
+
+# What: starts a healthy worker.
+# Point: the server retries update_ticket because it never got an answer: at-least-once delivery, by design.
+$PY agent.py worker-bg
+
+# What: waits for the retry (about 6 s), then shows the last journal lines.
+# Point: attempt=2 finds its own key (workflow id + step name) and skips the write. The engine gives at-least-once; the key in our code makes it exactly once.
+$PY agent.py journal --wait 'update_ticket +attempt=2 +skip' --tail 3
+
+# What: shows the outbox table and the run's final result.
+# Point: one row, one refund, although the write ran twice. The run is Completed in the Web UI.
+$PY agent.py outbox; $PY agent.py result

@@ -1,0 +1,44 @@
+Progress:
+  ID           Time                     Type           
+    1  2026-12-03T12:47:34Z  WorkflowExecutionStarted  
+    2  2026-12-03T12:47:34Z  WorkflowTaskScheduled     
+    3  2026-12-03T12:47:34Z  WorkflowTaskStarted       
+    4  2026-12-03T12:47:34Z  WorkflowTaskCompleted     
+    5  2026-12-03T12:47:34Z  ActivityTaskScheduled     
+    6  2026-12-03T12:47:34Z  ActivityTaskStarted       
+    7  2026-12-03T12:47:36Z  ActivityTaskCompleted     
+    8  2026-12-03T12:47:36Z  WorkflowTaskScheduled     
+    9  2026-12-03T12:47:36Z  WorkflowTaskStarted       
+   10  2026-12-03T12:47:36Z  WorkflowTaskCompleted     
+   11  2026-12-03T12:47:36Z  ActivityTaskScheduled     
+   12  2026-12-03T12:47:43Z  ActivityTaskStarted       
+   13  2026-12-03T12:47:58Z  ActivityTaskCompleted     
+   14  2026-12-03T12:47:58Z  WorkflowTaskScheduled     
+   15  2026-12-03T12:47:58Z  WorkflowTaskStarted       
+   16  2026-12-03T12:47:58Z  WorkflowTaskCompleted     
+   17  2026-12-03T12:47:58Z  ActivityTaskScheduled     
+   18  2026-12-03T12:47:58Z  ActivityTaskStarted       
+   19  2026-12-03T12:48:01Z  ActivityTaskCompleted     
+   20  2026-12-03T12:48:01Z  WorkflowTaskScheduled     
+   21  2026-12-03T12:48:01Z  WorkflowTaskStarted       
+   22  2026-12-03T12:48:01Z  WorkflowTaskCompleted     
+   23  2026-12-03T12:48:01Z  TimerStarted              
+   24  2026-12-03T12:48:07Z  WorkflowExecutionSignaled 
+   25  2026-12-03T12:48:07Z  WorkflowTaskScheduled     
+   26  2026-12-03T12:48:17Z  WorkflowTaskTimedOut      
+   27  2026-12-03T12:48:17Z  WorkflowTaskScheduled     
+   28  2026-12-03T12:48:17Z  WorkflowTaskStarted       
+   29  2026-12-03T12:48:17Z  WorkflowTaskCompleted     
+   30  2026-12-03T12:48:17Z  TimerCanceled             
+   31  2026-12-03T12:48:17Z  ActivityTaskScheduled     
+   32  2026-12-03T12:48:23Z  ActivityTaskStarted       
+   33  2026-12-03T12:48:23Z  ActivityTaskCompleted     
+   34  2026-12-03T12:48:23Z  WorkflowTaskScheduled     
+   35  2026-12-03T12:48:24Z  WorkflowTaskStarted       
+   36  2026-12-03T12:48:24Z  WorkflowTaskCompleted     
+   37  2026-12-03T12:48:24Z  WorkflowExecutionCompleted
+
+Results:
+  Status          COMPLETED
+  Result          {"result":"refund pay_8812 already written","ticket":302}
+  ResultEncoding  json/plain

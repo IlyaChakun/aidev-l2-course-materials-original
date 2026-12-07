@@ -1,0 +1,917 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MCP Tool Search</title>
+<style>
+:root{
+  --bg:#f7f6f2; --surface:#ffffff; --surface-2:#f0eee8; --border:#dedad0;
+  --text:#1d1c1a; --muted:#6b675f; --accent:#c4561f; --accent-soft:#f6e3d8;
+  --good:#1f7a4d; --good-bg:#dcf1e4;
+  --bad:#a12a2a; --bad-bg:#f7d6d6;
+  --info:#245ea8; --info-bg:#dce8f7;
+  --ext:#6b3fa0; --ext-bg:#ebdff7;
+  --warn:#8a5a00; --warn-bg:#fbedc9;
+  --shadow:0 1px 2px rgba(0,0,0,.05),0 4px 16px rgba(0,0,0,.05);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#151513; --surface:#1e1d1b; --surface-2:#262522; --border:#38362f;
+    --text:#ecebe6; --muted:#a29e94; --accent:#ef8a55; --accent-soft:#3b261b;
+    --good:#6fd39d; --good-bg:#173326; --bad:#f08a8a; --bad-bg:#3b1818;
+    --info:#8ab6ef; --info-bg:#18273c; --ext:#c3a0ef; --ext-bg:#2b2040;
+    --warn:#f0c25c; --warn-bg:#352a10;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.3);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#151513; --surface:#1e1d1b; --surface-2:#262522; --border:#38362f;
+  --text:#ecebe6; --muted:#a29e94; --accent:#ef8a55; --accent-soft:#3b261b;
+  --good:#6fd39d; --good-bg:#173326; --bad:#f08a8a; --bad-bg:#3b1818;
+  --info:#8ab6ef; --info-bg:#18273c; --ext:#c3a0ef; --ext-bg:#2b2040;
+  --warn:#f0c25c; --warn-bg:#352a10;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.3);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font:18px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+code{font-size:.88em;background:var(--surface-2);padding:.08em .35em;border-radius:4px}
+a{color:var(--accent)}
+button{font:inherit;color:inherit}
+
+/* chrome */
+.top{position:fixed;top:0;left:0;right:0;height:52px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 16px;font-size:13px;color:var(--muted);z-index:5;background:var(--bg);border-bottom:1px solid var(--border)}
+.tracker{display:flex;gap:4px;min-width:0;overflow-x:auto;scrollbar-width:none}
+.tracker::-webkit-scrollbar{display:none}
+.tracker button{border:0;background:transparent;padding:5px 10px;border-radius:999px;cursor:pointer;font-size:13px;color:var(--muted);white-space:nowrap}
+.tracker button b{font-variant-numeric:tabular-nums;margin-right:5px;opacity:.7}
+.tracker button:hover{color:var(--text)}
+.tracker button.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.tracker button.done{color:var(--text)}
+.controls{display:flex;gap:6px;align-items:center;flex:none}
+.btn{border:1px solid var(--border);background:var(--surface);padding:5px 11px;border-radius:8px;cursor:pointer;font-size:13px;white-space:nowrap;text-decoration:none;color:var(--text)}
+.btn:hover{border-color:var(--accent)}
+.btn kbd{font:11px ui-monospace,monospace;color:var(--muted);margin-left:4px}
+.progress{position:fixed;left:0;top:0;height:3px;background:var(--accent);transition:width .2s;z-index:6}
+
+/* slides */
+.deck{position:fixed;inset:52px 0 40px 0;overflow:hidden}
+.slide{position:absolute;inset:0;display:none;overflow-y:auto;padding:12px 16px 24px}
+.slide.on{display:block}
+.stage{max-width:1120px;min-height:100%;margin:0 auto;display:flex;flex-direction:column;justify-content:center;padding:10px 0}
+.eyebrow{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);font-weight:600;margin:0 0 8px}
+h1{font-size:clamp(30px,5vw,56px);line-height:1.08;letter-spacing:-.02em;margin:0 0 14px}
+h2{font-size:clamp(24px,3.1vw,36px);line-height:1.15;letter-spacing:-.015em;margin:0 0 20px;max-width:1000px}
+h3{margin:0 0 8px;font-size:14px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.lead{font-size:clamp(18px,2vw,23px);color:var(--muted);margin:0 0 18px;max-width:920px}
+.big{font-size:clamp(19px,2.1vw,25px);line-height:1.4;margin:0 0 14px}
+p{margin:0 0 10px}
+ul.points{margin:0 0 8px;padding:0;list-style:none}
+ul.points li{position:relative;padding:6px 0 6px 22px;font-size:clamp(17px,1.8vw,21px)}
+ul.points li:before{content:"";position:absolute;left:2px;top:18px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+ul.points li small{display:block;color:var(--muted);font-size:.8em}
+ol.steps{margin:0;padding:0;list-style:none;counter-reset:st}
+ol.steps li{counter-increment:st;position:relative;padding:6px 0 6px 38px;font-size:clamp(16px,1.7vw,20px)}
+ol.steps li:before{content:counter(st);position:absolute;left:0;top:7px;width:26px;height:26px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center}
+ol.steps li small{display:block;color:var(--muted);font-size:.82em}
+blockquote{margin:6px 0 16px;padding:12px 18px;border-left:4px solid var(--accent);background:var(--surface);border-radius:0 12px 12px 0;box-shadow:var(--shadow);font-size:clamp(18px,1.9vw,23px);line-height:1.4}
+blockquote cite{display:block;margin-top:6px;font-style:normal;font-size:14px;color:var(--muted)}
+blockquote.small{font-size:17px;padding:10px 16px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.cols.wide-l{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+.cols3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.cols4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.cols>*,.cols3>*,.cols4>*{min-width:0}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);padding:14px 16px}
+.card p{margin:0 0 6px;font-size:16px}
+.card p:last-child{margin-bottom:0}
+.card ul{margin:0;padding-left:18px;font-size:16px}
+.card li{margin:4px 0}
+.card.good{border-color:var(--good)}.card.good h3{color:var(--good)}
+.card.bad{border-color:var(--bad)}.card.bad h3{color:var(--bad)}
+.card.accent{border-color:var(--accent)}.card.accent h3{color:var(--accent)}
+table{border-collapse:collapse;width:100%;font-size:clamp(15px,1.55vw,18px);background:var(--surface);border-radius:12px;overflow:hidden;box-shadow:var(--shadow)}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--border);vertical-align:top}
+th{background:var(--surface-2);font-size:.78em;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+tr:last-child td{border-bottom:0}
+td small{display:block;color:var(--muted);font-size:.85em}
+pre.code{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 15px;font-size:clamp(12.5px,1.25vw,15px);line-height:1.5;overflow-x:auto;margin:0 0 12px;box-shadow:var(--shadow)}
+.k{color:var(--info)}.s{color:var(--good)}.e{color:var(--bad)}.c{color:var(--muted)}
+.pill{display:inline-block;font-size:12px;padding:2px 9px;border-radius:999px;font-weight:600;white-space:nowrap;vertical-align:middle}
+.p-good{background:var(--good-bg);color:var(--good)}.p-bad{background:var(--bad-bg);color:var(--bad)}
+.p-info{background:var(--info-bg);color:var(--info)}.p-ext{background:var(--ext-bg);color:var(--ext)}
+.p-warn{background:var(--warn-bg);color:var(--warn)}.p-mute{background:var(--surface-2);color:var(--muted)}
+.more{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.more button{border:1px dashed var(--border);background:transparent;color:var(--muted);padding:5px 12px;border-radius:999px;cursor:pointer;font-size:14px}
+.more button:hover{border-color:var(--accent);color:var(--accent)}
+.more button:before{content:"+ "}
+.more button.link:before{content:"↗ "}
+.muted{color:var(--muted)}
+.so{margin-top:18px;padding:10px 16px;border-radius:10px;background:var(--accent-soft);font-size:clamp(16px,1.6vw,19px)}
+.so b{color:var(--accent);text-transform:uppercase;font-size:12px;letter-spacing:.06em;margin-right:8px}
+.demo-tag{align-self:flex-start;display:inline-block;background:var(--accent);color:#fff;border-radius:8px;padding:3px 10px;font-size:13px;font-weight:700;letter-spacing:.04em;margin-bottom:10px}
+
+/* title + agenda */
+.title-slide h1{font-size:clamp(36px,6vw,72px)}
+.ideas{margin-top:22px;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.ideas div{border-top:2px solid var(--accent);padding-top:8px;font-size:16px;color:var(--muted)}
+.ideas div b{display:block;color:var(--text);font-size:13px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px}
+.agenda{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.agenda button{text-align:left;background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);padding:16px;cursor:pointer;display:flex;gap:14px;align-items:flex-start}
+.agenda button:hover{border-color:var(--accent)}
+.agenda .n{font-size:30px;font-weight:700;color:var(--accent);line-height:1;font-variant-numeric:tabular-nums}
+.agenda .t{display:block;font-weight:700;font-size:18px;margin-bottom:3px}
+.agenda .d{display:block;font-size:15px;color:var(--muted)}
+
+/* section divider */
+.divider .num{font-size:clamp(64px,10vw,120px);font-weight:800;line-height:.9;color:var(--accent);letter-spacing:-.04em;margin-bottom:10px}
+.divider h1{max-width:900px}
+.divider .inpart{margin-top:10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;max-width:1100px}
+.divider .inpart div{border-left:3px solid var(--accent);padding:4px 0 4px 12px;font-size:18px}
+.divider .inpart div small{display:block;color:var(--muted);font-size:14px}
+.divider blockquote{margin-top:28px;max-width:900px}
+
+/* history */
+.mrail{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:0 0 14px;position:relative}
+.mrail:before{content:"";position:absolute;left:10%;right:10%;top:6px;height:2px;background:var(--border)}
+.mrail div{position:relative;text-align:center;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.mrail i{display:block;width:14px;height:14px;border-radius:50%;margin:0 auto 4px;background:var(--surface);border:2px solid var(--border)}
+.mrail .past i{border-color:var(--accent)}
+.mrail .on i{background:var(--accent);border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.mrail .on{color:var(--text);font-weight:700}
+.why{background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:10px 16px;margin:0 0 14px;font-size:clamp(16px,1.65vw,19px)}
+.lbl{display:inline-block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);margin-right:8px}
+ul.chg{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+ul.chg li{display:grid;grid-template-columns:104px minmax(0,1fr);gap:12px;align-items:start;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:9px 12px}
+ul.chg li .pill{justify-self:start;margin-top:3px}
+ul.chg li b{font-size:clamp(15px,1.6vw,18px)}
+ul.chg li span.ref{font-size:12px;color:var(--muted);margin-left:6px;white-space:nowrap}
+ul.chg li p{margin:2px 0 0;font-size:clamp(14px,1.45vw,16px);color:var(--muted)}
+.hwline{margin:12px 0 0;font-size:16px;padding:8px 14px;border:1px dashed var(--border);border-radius:10px}
+.hwline b{color:var(--accent)}
+table.path td:first-child{white-space:nowrap}
+table.path td:first-child b{display:block;font-variant-numeric:tabular-nums}
+table.path td.arrow{color:var(--accent);font-weight:700;padding-left:0;padding-right:0}
+.census{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-items:baseline}
+.census .v{font-size:28px;font-weight:800;color:var(--accent);font-variant-numeric:tabular-nums;text-align:right}
+.census .d{font-size:15px;color:var(--muted)}
+
+/* demos */
+.demo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.demo-grid>*{min-width:0}
+.prompt{font-size:clamp(17px,1.8vw,21px);background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px 16px;margin:0 0 14px}
+.prompt b{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em;display:block}
+
+/* error anatomy */
+.anat{display:grid;gap:8px}
+.anat div{display:grid;grid-template-columns:190px minmax(0,1fr);gap:10px;font-size:16px;align-items:baseline}
+.anat code{justify-self:start}
+
+/* checklist */
+ul.check{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 18px}
+ul.check li{position:relative;padding:9px 12px 9px 40px;background:var(--surface);border:1px solid var(--border);border-radius:10px;font-size:clamp(15px,1.55vw,17px)}
+ul.check li:before{content:"";position:absolute;left:13px;top:12px;width:16px;height:16px;border:2px solid var(--accent);border-radius:4px}
+ul.check li small{display:block;color:var(--muted);font-size:.85em}
+
+/* diagram */
+svg.nm{width:100%;height:auto;max-height:40vh}
+svg.nm .ln{stroke:var(--border);stroke-width:2}
+svg.nm .hub{fill:var(--accent-soft);stroke:var(--accent);stroke-width:2}
+svg.nm .nd{fill:var(--surface);stroke:var(--muted);stroke-width:2}
+svg.nm text{fill:var(--text);font:600 15px -apple-system,BlinkMacSystemFont,sans-serif}
+svg.nm .lbl2{fill:var(--muted);font-weight:400;font-size:14px}
+svg.nm .sm{font-size:13px;font-weight:500}
+svg.nm .bad{fill:var(--bad);font-size:14px}
+svg.nm .good{fill:var(--good);font-size:14px}
+svg.gw{max-height:32vh;margin-bottom:12px}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:4px 0 18px;font-size:clamp(15px,1.7vw,19px)}
+.flow .box{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 14px;box-shadow:var(--shadow)}
+.flow .box.hl{border-color:var(--accent);background:var(--accent-soft)}
+.flow .box small{display:block;color:var(--muted);font-size:13px}
+.flow .arr{color:var(--muted)}
+
+/* watch list */
+.talks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.talk{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 14px}
+.talk .tt{font-weight:700;font-size:16px}
+.talk .tt a{color:var(--text);text-decoration:none;border-bottom:1px solid var(--border)}
+.talk .tt a:hover{border-color:var(--accent)}
+.talk .who{font-size:13px;color:var(--muted);margin:2px 0 6px}
+.talk .why2{font-size:14px;margin:0 0 8px}
+.talk .mo{display:flex;flex-wrap:wrap;gap:5px}
+.talk .mo a{font-size:12.5px;text-decoration:none;border:1px solid var(--border);border-radius:999px;padding:2px 9px;color:var(--text)}
+.talk .mo a b{color:var(--accent);font-variant-numeric:tabular-nums;margin-right:4px}
+.talk .mo a:hover{border-color:var(--accent)}
+
+/* bottom bar */
+.bottom{position:fixed;left:0;right:0;bottom:0;height:40px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 16px;font-size:13px;color:var(--muted);border-top:1px solid var(--border);background:var(--bg);z-index:8}
+.bottom .nav{display:flex;gap:6px;align-items:center}
+.counter{font-variant-numeric:tabular-nums;min-width:56px;text-align:center}
+
+/* modal */
+dialog{border:1px solid var(--border);border-radius:16px;background:var(--surface);color:var(--text);padding:0;width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 64px);box-shadow:0 20px 60px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog .dh{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--surface)}
+dialog .dh h3{margin:0;font-size:18px;text-transform:none;letter-spacing:0;color:var(--text)}
+dialog .db{padding:16px 20px 22px;font-size:16px;overflow-y:auto}
+dialog .db p{margin:0 0 10px}
+dialog .db ul,dialog .db ol{margin:0 0 10px;padding-left:22px}
+dialog .db li{margin:3px 0}
+dialog .db table{font-size:15px;box-shadow:none;border:1px solid var(--border);margin-bottom:12px}
+dialog .db blockquote{font-size:16px;box-shadow:none;border:1px solid var(--border);border-left:4px solid var(--accent)}
+dialog .db pre.code{font-size:13.5px;box-shadow:none}
+dialog .db h4{margin:16px 0 6px;font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+
+@media (max-width:860px){
+  body{font-size:16px}
+  .cols,.cols.wide-l,.cols3,.cols4,.agenda,.demo-grid,.talks,ul.check{grid-template-columns:minmax(0,1fr)}
+  .top .btn kbd,.bottom .keys{display:none}
+  table{display:block;overflow-x:auto}
+  .hide-sm{display:none}
+  ul.chg li{grid-template-columns:minmax(0,1fr)}
+  .anat div{grid-template-columns:minmax(0,1fr)}
+  .mrail div span{display:none}
+}
+@media (max-height:820px) and (min-width:861px){
+  .top{height:44px}.deck{inset:44px 0 34px 0}.bottom{height:34px}
+  .stage{padding:4px 0}
+  h2{font-size:clamp(22px,2.6vw,30px);margin-bottom:12px}
+  .eyebrow{margin-bottom:4px}
+  .mrail{margin-bottom:8px}
+  .why{padding:7px 14px;margin-bottom:10px;font-size:16px}
+  ul.chg{gap:6px} ul.chg li{padding:6px 12px}
+  ul.chg li b{font-size:16px} ul.chg li p{font-size:14px}
+  .hwline{margin-top:8px;padding:6px 12px;font-size:15px}
+  .so{margin-top:12px;padding:8px 14px;font-size:16px}
+  .more{margin-top:10px}
+  th,td{padding:7px 12px}
+  table{font-size:15px}
+  blockquote{padding:9px 16px;margin-bottom:12px;font-size:19px}
+  blockquote.small{font-size:16px}
+  .big{font-size:20px}
+  ul.points li{padding:4px 0 4px 22px;font-size:18px} ul.points li:before{top:15px}
+  ol.steps li{font-size:17px;padding:4px 0 4px 38px} ol.steps li:before{top:4px}
+  .card{padding:11px 14px}
+  pre.code{padding:9px 13px;font-size:13px}
+  svg.nm{max-height:34vh}
+  svg.gw{max-height:29vh;margin-bottom:8px}
+  .divider .num{font-size:72px}
+  .talk{padding:9px 12px}.talk .why2{margin-bottom:5px}
+}
+@media (max-height:740px) and (min-width:861px){
+  .mrail span{display:none} .mrail{margin-bottom:4px}
+  h2{font-size:24px;margin-bottom:10px}
+  ul.chg li p{font-size:13.5px}
+  .talks{gap:8px} .talk .mo a{padding:1px 8px}
+  .hwline{margin-top:6px;padding:4px 12px} .more{margin-top:6px} svg.gw{max-height:28vh;margin-bottom:6px} ul.chg{gap:4px} ul.chg li{padding:5px 12px}
+}
+@media print{
+  body{overflow:visible}
+  .top,.bottom,.progress{display:none!important}
+  .deck{position:static}
+  .slide{position:relative;display:block!important;page-break-after:always;height:auto}
+}
+</style>
+<style>
+.flow .box code{background:transparent;padding:0}
+.where{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.where>*{min-width:0}
+.cols.wide-l>.card{align-self:start}
+.ctxw{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:14px;align-items:stretch;margin:4px 0 14px}
+.ctxbox{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 14px;box-shadow:var(--shadow);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:clamp(12.5px,1.15vw,14.5px);display:flex;flex-direction:column;gap:3px}
+.ctxbox .ctxh{font-family:inherit;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);margin-bottom:4px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif}
+.ctxbox .ln{white-space:pre;overflow:hidden;text-overflow:ellipsis}
+.ctxbox .mut,.ctxf .mut{color:var(--muted)}
+.ctxbox .add{border:1px solid var(--accent);background:var(--accent-soft);border-radius:8px;padding:6px 10px;margin-top:2px}
+.ctxbox .tag{font-size:11px;color:var(--muted);border:1px solid var(--border);border-radius:999px;padding:0 6px;margin-left:6px}
+.ctxbox .ctxf{margin-top:auto;padding-top:8px;border-top:1px dashed var(--border);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;font-size:14px;font-weight:600}
+.ctxarr{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:6px;max-width:190px;text-align:center;font-size:14px;color:var(--muted)}
+.ctxarr span{font-size:26px;color:var(--accent)}
+.ctxarr code{font-size:12.5px;white-space:normal}
+@media (max-width:860px){.ctxw{grid-template-columns:minmax(0,1fr)}.ctxarr{max-width:none}}
+.flowcol{display:flex;flex-direction:column;gap:8px;min-width:0}
+.flowcol h3{margin-bottom:0}
+.flowcol pre.code{margin:0;font-size:clamp(12px,1.1vw,14px)}
+.cols+.why{margin-top:14px}
+.vstep{color:var(--muted);font-size:14px;padding-left:6px}
+.vstep code{font-size:12.5px}
+.fc{font-size:clamp(14px,1.35vw,16px);color:var(--muted);margin:0}
+.fc .mut{opacity:.8}
+.task{margin:0 0 12px;font-size:clamp(16px,1.6vw,19px)}
+.task b{color:var(--accent);text-transform:uppercase;font-size:12px;letter-spacing:.06em;margin-right:8px}
+.task .mut{color:var(--muted);font-size:.8em}
+.ctxbox pre.code{margin:2px 0;font-size:clamp(12px,1.1vw,14px);box-shadow:none}
+.ctxbox .ctxf .sub{display:block;font-weight:400;color:var(--muted);font-size:13px;margin-top:2px}
+.why+.cols{margin-top:4px}
+.bonus{margin:12px 0 0}
+.variants{margin:-6px 0 14px;font-size:clamp(14px,1.35vw,16px)}
+.ctx3{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:stretch;margin:4px 0 14px}
+.ctx3 .ctxarr{max-width:130px;font-size:13px}
+.ctx3 .ctxf{font-size:13px;font-weight:600}
+.ctxbox .ln.hit{color:var(--accent);font-weight:600}
+@media (max-width:860px){.ctx3{grid-template-columns:minmax(0,1fr)}.ctx3 .ctxarr{max-width:none}}
+.lead.sum{margin:-4px 0 14px}
+.flow.mini{margin:6px 0 0;font-size:clamp(14px,1.35vw,16px);gap:8px}
+.flow.mini .box{padding:6px 10px}
+table.tradeoff{margin-top:14px}
+table.tradeoff+.why{margin-top:14px}
+table.tradeoff td:first-child{white-space:nowrap}
+table.rules td:first-child{font-weight:600;width:38%}
+table.rules+.why,table.rules+.so{margin-top:16px}
+.card .fc{margin-top:8px;font-weight:600;color:var(--accent)}
+ol.steps.tight li{font-size:clamp(15px,1.45vw,17px);padding:3px 0 3px 36px}
+ol.steps.tight li:before{top:4px}
+.card pre.code{font-size:clamp(11.5px,1.05vw,13.5px);margin:8px 0 4px;box-shadow:none}
+.card .fc.plain{color:var(--muted);font-weight:400}
+table.rules.three td:first-child{width:30%}
+table.rules.three td:last-child{color:var(--accent);font-size:.92em;width:22%}
+.cfg pre.code{font-size:clamp(12px,1.1vw,14px)}
+.cfg ul.points li{font-size:clamp(14px,1.35vw,17px)}
+.where .card h3{margin-bottom:4px}
+.where .card .ex{font-size:14px;color:var(--muted);margin-top:6px}
+table.cases td:first-child{white-space:nowrap}
+table.cases td b.who{color:var(--accent)}
+.parttag{align-self:flex-start;display:inline-block;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);border:1px solid var(--border);border-radius:999px;padding:2px 10px;margin-bottom:8px}
+@media (max-width:860px){.where{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="progress" id="progress"></div>
+<header class="top">
+  <nav class="tracker" id="tracker" aria-label="Parts"></nav>
+  <div class="controls">
+    <a class="btn hide-sm" href="m1-lecture.html" target="_blank" rel="noopener">Main M1 deck ↗</a>
+    <button class="btn" id="themeBtn" title="Light / dark theme">Theme<kbd>T</kbd></button>
+  </div>
+</header>
+
+<main class="deck" id="deck">
+
+<!-- ============ PART 0 · Overview ============ -->
+
+<section class="slide title-slide" data-part="0" data-plabel="Overview">
+  <div class="stage">
+    <p class="eyebrow">AIDev L2 · Module 1 · Add-on to “Advanced MCP”</p>
+    <h1>Many MCP servers,<br>one context window</h1>
+    <p class="lead">Every connected tool costs tokens on every request. Who fixes that depends on where your agent runs: a coding harness, an IDE, or your own code.</p>
+</div>
+</section>
+
+<section class="slide" data-part="0">
+  <div class="stage">
+    <p class="eyebrow">One problem, three cases</p>
+    <h2>Whoever owns the agent loop and the tool list has to solve tool search</h2>
+    <p class="lead">A tool is a name, a description and a JSON schema. Five servers (GitHub, Slack, Sentry, Grafana, Splunk) take ~55,000 tokens of definitions before any work starts; tool search cuts that by over 85%.</p>
+    <table class="cases">
+      <tr><th>Case</th><th>Who solves tool search</th><th>Your job</th></tr>
+      <tr><td><b>Harness</b><small>Claude Code · Codex · OpenCode</small></td><td><b class="who">The vendor.</b> Lazy loading is on by default.</td><td>Configure: scopes, which servers are on, which tools load upfront</td></tr>
+      <tr><td><b>IDE</b><small>Cursor · VS Code + Copilot</small></td><td><b class="who">The vendor, each in its own way.</b> Cursor: the agent reads tool files. VS Code: tool groups, capped at 128.</td><td>Curate: switch off servers this project doesn't need</td></tr>
+      <tr><td><b>Framework</b><small>LangGraph · LlamaIndex · Agents SDKs · Ollama</small></td><td><b class="who">You.</b> By default every MCP tool goes into the prompt.</td><td>Build: filter, retrieve, or use the provider's tool search</td></tr>
+    </table>
+    <div class="more"><button data-detail="d-cost-src">Where the 55,000 figure comes from</button></div>
+  </div>
+</section>
+
+<section class="slide" data-part="0">
+  <div class="stage">
+    <p class="eyebrow">The shared mechanism</p>
+    <h2>Defer, search, load: the model fetches only the schemas it needs</h2>
+    <div class="flow">
+      <div class="box">Model sees<small>a way to search, sometimes tool names</small></div><span class="arr">→</span>
+      <div class="box">Model searches<small><code>"jira create issue"</code></small></div><span class="arr">→</span>
+      <div class="box">Client, API or your code returns<small>full schemas of the top matches</small></div><span class="arr">→</span>
+      <div class="box hl">Model calls the tool<small>with a real schema in context</small></div>
+    </div>
+    <p class="muted variants">The way to search: a search tool (Claude Code, Codex, Claude API, bigtool) or plain files the agent greps (Cursor). Claude Code and Cursor show tool names upfront, Codex a short hint, the Claude API and bigtool nothing. Variants later: search inside code (OpenCode); your code picks the tools before the call (LlamaIndex); likely groups opened in advance (VS Code).</p>
+    <div class="cols">
+      <div class="card">
+        <h3>Retrieval, but not classic RAG</h3>
+        <ul>
+          <li>The model decides when to search and writes the query itself.</li>
+          <li>Built-in search in Claude is lexical (regex or BM25 over names and descriptions). Framework libraries usually use embeddings.</li>
+          <li>Where the search runs: on the provider's servers (Claude and OpenAI APIs), in the client (Claude Code, Cursor, VS Code), or in your own code (LangGraph, LlamaIndex).</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Caching: cheaper, not smaller</h3>
+        <ul>
+          <li>Tool definitions open every request, so they are cached: a cache read costs about 10% of the normal input price.</li>
+          <li>But cached schemas still fill the context window, and the model still picks from all of them. Cache doesn't replace search.</li>
+          <li>Any change to tool definitions resets the whole cache. That's why found schemas are appended to the conversation, not added to the tool list.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="more"><button data-detail="d-cache-src">Caching details and sources</button></div>
+  </div>
+</section>
+
+<!-- ============ PART 1 · Harnesses ============ -->
+
+<section class="slide" data-part="1" data-plabel="Harnesses">
+  <div class="stage">
+    <span class="parttag">Case 1 · Coding harnesses</span>
+    <h2>Claude Code: you pay only for the tools you use</h2>
+    <div class="ctxw">
+      <div class="ctxbox">
+        <div class="ctxh">Context at start</div>
+        <div class="ln mut">system prompt + your conversation</div>
+        <div class="ln">ToolSearch <span class="tag">full schema</span></div>
+        <div class="ln">mcp__jira__createJiraIssue</div>
+        <div class="ln">mcp__jira__getJiraIssue</div>
+        <div class="ln">mcp__github__create_pull_request</div>
+        <div class="ln">mcp__sentry__search_issues</div>
+        <div class="ln mut">… ~150 tool names</div>
+        <div class="ctxf">Names only: about 10 tokens each</div>
+      </div>
+      <div class="ctxarr">
+        <div>User: “create a Jira ticket for this bug”</div>
+        <span>→</span>
+        <code>ToolSearch("jira create issue")</code>
+      </div>
+      <div class="ctxbox">
+        <div class="ctxh">Context after one search</div>
+        <div class="ln mut">everything from before, unchanged</div>
+        <div class="ln add">+ createJiraIssue
+  "project":     string
+  "summary":     string
+  "description": string
+  "issueType":   "Bug" | "Task"</div>
+        <div class="ctxf">+ one full schema: hundreds of tokens <span class="mut">(simplified)</span></div>
+      </div>
+    </div>
+    <div class="why"><span class="lbl">Why search first</span>A name tells the model the tool exists. The schema tells it which arguments to pass. Without the schema it can't call the tool, so it searches, then calls <code>createJiraIssue</code>.</div>
+    <p class="muted">Without tool search, every schema is sent on every request: ~55,000 tokens for five servers. Most of those tools are never used in a session. The price of search: one extra step before the first call of each tool.</p>
+    <div class="so"><b>You control</b><code>ENABLE_TOOL_SEARCH</code> (on by default) · <code>"alwaysLoad": true</code> for a server you use in every task · <code>/mcp</code> to switch servers off · <code>/context</code> to see what costs tokens</div>
+    <div class="more"><button data-detail="d-claude-src">Settings and how to see it live</button><button data-detail="d-manage-src">Keeping many servers under control</button></div>
+  </div>
+</section>
+
+<section class="slide" data-part="1">
+  <div class="stage">
+    <span class="parttag">Case 1 · Coding harnesses</span>
+    <h2>Codex searches like Claude Code. OpenCode searches inside code, so it works with any model</h2>
+    <div class="why"><span class="lbl">Why it matters</span>Built-in tool search needs a model that supports it. On any other model, Claude Code and Codex load every schema upfront. Almost any model can write code, so search inside code works everywhere.</div>
+    <div class="cols">
+      <div class="ctxbox">
+        <div class="ctxh">Claude Code, Codex · search is a tool</div>
+        <div class="ln">→ ToolSearch("jira create issue")</div>
+        <div class="ln mut">← schema of createJiraIssue</div>
+        <div class="ln">→ createJiraIssue({...})</div>
+        <div class="ln mut">← result</div>
+        <div class="ctxf">Only on models that support tool search<small class="sub">Claude Code: Opus 4, Sonnet 4, Haiku 4.5 and later · Codex: models marked <code>supports_search_tool</code></small></div>
+      </div>
+      <div class="ctxbox">
+        <div class="ctxh">OpenCode v2 · search is a line of code</div>
+        <div class="ln">→ execute:</div>
+<pre class="code">await search("jira create issue")
+await tools.jira.createJiraIssue({...})</pre>
+        <div class="ln mut">← result</div>
+        <div class="ctxf">Any model that can write code<small class="sub">Including local models and OpenAI-compatible backends</small></div>
+      </div>
+    </div>
+    <p class="muted bonus">Bonus of code: several calls fit in one program, and intermediate data never enters the context. The price: a sandbox that runs the model's code.</p>
+    <div class="more"><button data-detail="d-harness-src">Sources and caveats</button></div>
+  </div>
+</section>
+
+<section class="slide" data-part="1">
+  <div class="stage">
+    <span class="parttag">Case 1 · Coding harnesses</span>
+    <h2>The same goal in config: Claude Code vs OpenCode</h2>
+    <div class="cols cfg">
+      <div>
+        <h3>Claude Code</h3>
+<pre class="code"><span class="c">// .mcp.json (project root)</span>
+{"mcpServers": {
+  "jira": {"type": "http",
+           "url": "https://mcp.example.com/jira",
+           <span class="k">"alwaysLoad": true</span>},
+  "sentry": {"type": "http",
+             "url": "https://mcp.sentry.dev/mcp"}
+}}
+<span class="c">// .claude/settings.json</span>
+{"permissions": {
+  <span class="k">"deny": ["mcp__jira__deleteIssue"]</span>}}</pre>
+        <ul class="points">
+          <li><code>jira</code> loads upfront; <code>sentry</code> waits behind <code>ToolSearch</code> (the default).</li>
+          <li>Tool search is on by default. <code>ENABLE_TOOL_SEARCH=auto</code> defers only past 10% of the context, <code>false</code> loads everything.</li>
+          <li><code>deny</code> on a tool name removes that tool from the model's context.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>OpenCode v2</h3>
+<pre class="code"><span class="c">// opencode.jsonc (project root)</span>
+{"mcp": {"servers": {
+  "jira": {"type": "remote",
+           "url": "https://mcp.example.com/jira",
+           <span class="k">"codemode": false</span>},
+  "sentry": {"type": "remote",
+             "url": "https://mcp.sentry.dev/mcp"}
+ }},
+ "permissions": [{<span class="k">"action": "jira_deleteIssue"</span>,
+                  "resource": "*", "effect": "deny"}]}</pre>
+        <ul class="points">
+          <li><code>jira</code> goes on the model's normal tool list; <code>sentry</code> stays in Code Mode (the default), reachable only from code.</li>
+          <li>A <code>deny</code> permission hides one tool without disconnecting its server.</li>
+          <li><code>"disabled": true</code> keeps a server in the config but not connected.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="so"><b>So</b>Opposite defaults, same move: hide most tools, pull the few you use on every task forward. Claude Code hides schemas behind search (<code>alwaysLoad</code> pulls forward); OpenCode hides tools behind code (<code>codemode: false</code> pulls forward).</div>
+    <div class="more"><button data-detail="d-config-src">Sources</button></div>
+  </div>
+</section>
+
+<!-- ============ PART 2 · IDEs ============ -->
+
+<section class="slide" data-part="2" data-plabel="IDEs">
+  <div class="stage">
+    <span class="parttag">Case 2 · IDEs</span>
+    <h2>Cursor: tool descriptions are files, and the agent finds them like code</h2>
+    <p class="lead sum">Cursor copies each server's tool descriptions into local files. The context keeps only tool names; when the agent needs a tool, it searches the files.</p>
+    <div class="ctx3">
+      <div class="ctxbox">
+        <div class="ctxh">Context at start</div>
+        <div class="ln mut">system prompt + conversation</div>
+        <div class="ln">tool names</div>
+        <div class="ln mut">where the tool folders are</div>
+      </div>
+      <div class="ctxarr"><div>lists and greps the folders</div><span>→</span><code>rg "create" jira/</code></div>
+      <div class="ctxbox">
+        <div class="ctxh">On disk · a copy of the tool lists</div>
+        <div class="ln">jira/ <span class="mut">(one folder per server)</span></div>
+        <div class="ln hit">  createJiraIssue</div>
+        <div class="ln mut">  getJiraIssue</div>
+        <div class="ln">github/</div>
+        <div class="ln">sentry/</div>
+        <div class="ctxf"><span class="mut">file names illustrative</span></div>
+      </div>
+      <div class="ctxarr"><div>reads one file</div><span>→</span></div>
+      <div class="ctxbox">
+        <div class="ctxh">Context after</div>
+        <div class="ln mut">everything from before</div>
+        <div class="ln add">+ createJiraIssue</div>
+        <div class="ctxf">then the call itself goes over MCP, as usual</div>
+      </div>
+    </div>
+    <div class="why"><span class="lbl">Why files</span>The agent already finds code by listing folders and grepping, so tools reuse that skill. A folder keeps a server's tools together; Cursor chose this over a flat search index.</div>
+    <p class="muted">Measured: 46.9% fewer agent tokens in runs that called an MCP tool. The files also carry server status, so the agent can tell you a server needs re-auth.</p>
+    <div class="so"><b>You control</b><code>.cursor/mcp.json</code> per project · switch whole servers on and off in Customize</div>
+    <div class="more"><button data-detail="d-ide-src">Sources, the old 40-tool cap, Grok Build</button></div>
+  </div>
+</section>
+
+<section class="slide" data-part="2">
+  <div class="stage">
+    <span class="parttag">Case 2 · IDEs</span>
+    <h2>VS Code + Copilot: tools are grouped, and likely groups open in advance</h2>
+    <p class="lead sum">VS Code groups tools by meaning and, before the model answers, opens the groups that match the user's request. Of all the clients here, this is the closest to classic RAG.</p>
+    <div class="ctx3">
+      <div class="ctxbox">
+        <div class="ctxh">All enabled tools</div>
+        <div class="ln">built-in tools</div>
+        <div class="ln">jira, github, sentry, …</div>
+        <div class="ln mut">~150 tools in total</div>
+        <div class="ctxf">Sent as is, they would break the cap of 128 tools per request, and the request would fail</div>
+      </div>
+      <div class="ctxarr"><div>above the threshold: similar tools clustered by embeddings</div><span>→</span></div>
+      <div class="ctxbox">
+        <div class="ctxh">Model sees</div>
+        <div class="ln">13 core tools</div>
+        <div class="ln">group: issue tracking</div>
+        <div class="ln">group: pull requests</div>
+        <div class="ln">group: error monitoring</div>
+        <div class="ctxf"><span class="mut">one entry and a summary per group; names illustrative</span></div>
+      </div>
+      <div class="ctxarr"><div>“create a Jira ticket” matched by embeddings</div><span>→</span></div>
+      <div class="ctxbox">
+        <div class="ctxh">Opened in advance</div>
+        <div class="ln mut">everything from before</div>
+        <div class="ln add">+ issue tracking tools</div>
+        <div class="ctxf"><span class="mut">otherwise the model opens a group itself: an extra round trip and a cache miss</span></div>
+      </div>
+    </div>
+    <div class="why"><span class="lbl">Why groups</span>Fewer visible tools, better choices. GitHub cut Copilot's 40 built-in tools to 13 core ones; with matching by embeddings the needed tool was already visible in 94.5% of test cases, against 69.0% with a fixed list.</div>
+    <div class="so"><b>You control</b>Configure Tools: switch off servers or single tools · tool sets per task · <code>.vscode/mcp.json</code> per project</div>
+    <div class="more"><button data-detail="d-ide-src">Sources</button></div>
+  </div>
+</section>
+
+<section class="slide" data-part="2">
+  <div class="stage">
+    <span class="parttag">Case 2 · IDEs</span>
+    <h2>Cursor vs VS Code: the model pulls tools, or the system pushes them</h2>
+    <div class="cols">
+      <div class="card accent">
+        <h3>Cursor · the model pulls</h3>
+        <div class="flow mini">
+          <div class="box">task</div><span class="arr">→</span>
+          <div class="box">model greps</div><span class="arr">→</span>
+          <div class="box hl">reads one, calls it</div>
+        </div>
+      </div>
+      <div class="card accent">
+        <h3>VS Code · the system pushes</h3>
+        <div class="flow mini">
+          <div class="box">request</div><span class="arr">→</span>
+          <div class="box">embeddings pick</div><span class="arr">→</span>
+          <div class="box hl">tools ready</div>
+        </div>
+      </div>
+    </div>
+    <table class="tradeoff">
+      <tr><th></th><th>Cursor · pull</th><th>VS Code · push</th></tr>
+      <tr><td><b>When a tool is found</b></td><td>When the model needs it, at any step of the task</td><td>Before the first answer, from the user's request</td></tr>
+      <tr><td><b>Cost of a lookup</b></td><td>A few agent steps: list, grep, read</td><td>None in the common case; a miss costs a round trip and a cache miss</td></tr>
+      <tr><td><b>Fails when</b></td><td>The model doesn't think to look</td><td>The request doesn't reveal which tool the task will need</td></tr>
+      <tr><td><b>Needs</b></td><td>A model that is good at exploring</td><td>An embedding model and a clustering pipeline</td></tr>
+    </table>
+    <div class="why"><span class="lbl">Same choice as code search</span>Agentic search (grep as you go, as in Cursor and Claude Code) against RAG (retrieve before the model answers). Neither wins everywhere: pull depends on the model, push on the retrieval.</div>
+    <p class="muted">The mechanics are from the vendors; the trade-off is our analysis.</p>
+  </div>
+</section>
+
+<!-- ============ PART 3 · Frameworks ============ -->
+
+<section class="slide" data-part="3" data-plabel="Frameworks">
+  <div class="stage">
+    <span class="parttag">Case 3 · Frameworks and your own code</span>
+    <h2>LangGraph bigtool: you assemble tool search from ready parts</h2>
+    <p class="lead sum">In your own agent nobody adds tool search for you. bigtool gives the search tool; you choose an embedding model and a store, and load your tools into it.</p>
+    <div class="cols wide-l">
+      <div class="card">
+        <h3>You do, once at startup</h3>
+        <ol class="steps tight">
+          <li>Pick an embedding model: cloud or local</li>
+          <li>Pick a store: in memory to try, Postgres in production</li>
+          <li>Put every tool in it as “name: description”</li>
+        </ol>
+<pre class="code">store = InMemoryStore(index={"embed": embeddings,
+                             "dims": 1536,
+                             "fields": ["description"]})
+for id, tool in tools.items():
+    store.put(("tools",), id,
+              {"description": f"{tool.name}: {tool.description}"})
+agent = create_agent(llm, tools).compile(store=store)</pre>
+        <p class="fc plain">From the bigtool README, shortened</p>
+      </div>
+      <div class="card accent">
+        <h3>bigtool does, on every task</h3>
+        <ul>
+          <li>Gives the model one tool: <code>retrieve_tools(query)</code></li>
+          <li>Runs vector search: “arc cosine” finds <code>acos</code></li>
+          <li>Connects the found tools to the model on the next step</li>
+        </ul>
+      </div>
+    </div>
+    <div class="why"><span class="lbl">Compared to the Claude API</span>There you only set <code>defer_loading: true</code>, and Anthropic runs the search. bigtool costs you a model and a store, but works with any model, a local one too, and you decide what gets indexed.</div>
+    <div class="more"><button data-detail="d-fw-src">Sources</button></div>
+  </div>
+</section>
+
+<section class="slide" data-part="3">
+  <div class="stage">
+    <span class="parttag">Case 3 · Frameworks and your own code</span>
+    <h2>In your own code: pick the technique by tool count and model</h2>
+    <p class="lead sum">The same choice as in the IDEs: either your code picks the tools before the call, or the model asks for them during the run.</p>
+    <table class="rules three">
+      <tr><th>If</th><th>Use</th><th>Who picks</th></tr>
+      <tr><td>Under ~30 tools</td><td>Send them all; switch off servers you don't need</td><td>nobody</td></tr>
+      <tr><td>A fixed task with known tools</td><td>A filter: <code>tool_filter</code> in the OpenAI Agents SDK</td><td>your code</td></tr>
+      <tr><td>Claude or OpenAI model</td><td>The provider's tool search: <code>defer_loading</code></td><td>the model</td></tr>
+      <tr><td>Any other model, a local one too</td><td>Vector search in your code: bigtool, or a LlamaIndex retriever</td><td>the model (bigtool), your code (LlamaIndex)</td></tr>
+      <tr><td>Many calls per task, large results</td><td>Code mode, with a sandbox</td><td>the model, in code</td></tr>
+    </table>
+    <div class="why"><span class="lbl">Ollama</span>Ollama runs a local model and has no tool search of its own. Its default context can be 4k on a small GPU: set <code>OLLAMA_CONTEXT_LENGTH</code> to 64k or more.</div>
+    <div class="more"><button data-detail="d-claude-api">Claude API in code</button><button data-detail="d-fw-src">Sources</button><button data-detail="d-ollama-src">Ollama sources</button></div>
+  </div>
+</section>
+
+<!-- ============ PART 4 · Your server ============ -->
+
+<section class="slide" data-part="4" data-plabel="Your server">
+  <div class="stage">
+    <p class="eyebrow">For your homework server</p>
+    <h2>Clients load tools in different ways. Your server has to work in all of them</h2>
+    <table class="rules">
+      <tr><th>Do</th><th>Because</th></tr>
+      <tr><td>5–15 outcome-shaped tools</td><td>A big server doesn't fit an IDE cap or a framework without search</td></tr>
+      <tr><td>Names and descriptions in the words agents search with</td><td>A tool called <code>proc_upd_v2</code> is never found</td></tr>
+      <tr><td>Large catalog: discover / execute, split by risk</td><td>Works even in clients without tool search, as in Atlassian MCP</td></tr>
+      <tr><td>Small, structured results</td><td>Results fill the context faster than schemas</td></tr>
+      <tr><td>Stable tool definitions</td><td>Any change resets every client's prompt cache</td></tr>
+    </table>
+    <div class="so"><b>Takeaway</b>Loading tools is the client's job. Being easy to find and cheap to load is yours.</div>
+    <div class="more"><button data-detail="d-atlassian">Atlassian: discover and execute</button></div>
+  </div>
+</section>
+
+</main>
+
+<footer class="bottom">
+  <span class="keys">← → slides · 1–9 details · T theme · F full screen</span>
+  <div class="nav">
+    <button class="btn" id="prevBtn" aria-label="Previous slide">←</button>
+    <span class="counter" id="counter"></span>
+    <button class="btn" id="nextBtn" aria-label="Next slide">→</button>
+  </div>
+  <span></span>
+</footer>
+
+<dialog id="modal"><div class="dh"><h3 id="modalTitle"></h3><button class="btn" id="modalClose">Close<kbd>Esc</kbd></button></div><div class="db" id="modalBody"></div></dialog>
+
+<!-- ============ DETAILS ============ -->
+
+<template id="d-cost-src" data-title="~55,000 tokens and 85%">
+  <p>Claude API docs, “Tool search tool”: “A typical multiserver setup (GitHub, Slack, Sentry, Grafana, and Splunk) can consume ~55k tokens in definitions before Claude does any work. Tool search typically reduces this by over 85 percent, loading only the 3–5 tools Claude needs for a given request.” (<a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool" target="_blank" rel="noopener">platform.claude.com</a>, checked on 5 Dec 2026)</p>
+  <p>The same docs: tool choice “degrades once you exceed 30–50 available tools”.</p>
+  <p class="muted">Also shown in a talk: David Soria Parra (Anthropic), “The Future of MCP”, 2026, 56,000+ → ~9,000 tokens, at ~8:43 (<a href="https://youtu.be/v3Fr2JR47KA?t=523" target="_blank" rel="noopener">video</a>); checked in <code>verification.md</code>, item 58.</p>
+</template>
+
+<template id="d-cache-src" data-title="Tools and prompt caching">
+  <ul>
+    <li>Order of the cached prefix: <code>tools</code> → <code>system</code> → <code>messages</code>. Tool definitions come first, so they are part of every cached prefix.</li>
+    <li>Price: cache reads cost 0.1× the base input price on most models (0.05× on Opus 5.5 and Sonnet 5.5, 0.025× on Fable 5.x); writes cost 1.25× with the default 5-minute lifetime, 2× with 1 hour.</li>
+    <li>“Modifying tool definitions (names, descriptions, parameters) invalidates the entire cache” (tools, system and messages).</li>
+    <li>Tool search: “Deferred tools are not included in the system-prompt prefix. When the model discovers a deferred tool… the definition is appended inline as a <code>tool_reference</code> block in the conversation history. The prefix is untouched, so prompt caching is preserved.”</li>
+    <li>Why cache doesn't replace search: tool choice “degrades once you exceed 30–50 available tools”, and cached tokens still count toward the context window.</li>
+    <li>The same effect in VS Code: expanding a virtual tool group costs “a cache miss, an extra round trip” (GitHub blog).</li>
+  </ul>
+  <p class="muted">Sources: <a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching" target="_blank" rel="noopener">Prompt caching</a> · <a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-use-with-prompt-caching" target="_blank" rel="noopener">Tool use with prompt caching</a> · <a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool" target="_blank" rel="noopener">Tool search tool</a>. Checked on 6 Dec 2026.</p>
+</template>
+
+<template id="d-atlassian" data-title="Atlassian MCP · discover and execute">
+  <ol>
+    <li><b>Direct tools</b> for frequent work: <code>getJiraIssue</code>, <code>searchJiraIssuesUsingJql</code>, <code>searchConfluence</code>, <code>createJiraIssue</code> and others.</li>
+    <li><b><code>discover</code></b>: the model describes the goal; the server returns the exact operation name, its input schema and which execute tool to use.</li>
+    <li><b><code>executeRead</code> / <code>executeWrite</code> / <code>executeDestructive</code></b>: call the discovered operation by name.</li>
+  </ol>
+  <p>Why split by risk: the client can allow reads, ask before writes and deny destructive calls, even though it can't see which operation is inside.</p>
+  <p>Trade-offs: permissions are coarse (the operation name is an argument, not a tool name), and every rare call takes two steps. The server's own instructions tell the model never to guess an operation name.</p>
+  <p class="muted">Source: the server instructions of the Atlassian MCP server, as delivered to a Claude Code session on 4 Dec 2026.</p>
+</template>
+
+<template id="d-claude-src" data-title="Claude Code tool search · settings">
+  <table>
+    <tr><th><code>ENABLE_TOOL_SEARCH</code></th><th>Behaviour</th></tr>
+    <tr><td>unset / <code>true</code></td><td>Deferrable tools are always deferred and found on demand</td></tr>
+    <tr><td><code>auto</code></td><td>Off until deferrable definitions reach 10% of the context window</td></tr>
+    <tr><td><code>auto:N</code></td><td>Same with N%</td></tr>
+    <tr><td><code>false</code></td><td>All definitions load on every turn</td></tr>
+  </table>
+  <ul>
+    <li>Up to five tools per search; found tools stay available until the context is compacted.</li>
+    <li><code>"alwaysLoad": true</code> on a server entry skips the search step for its tools; server authors can mark single tools with <code>_meta["anthropic/alwaysLoad"]</code>.</li>
+    <li>Models: Opus 4, Sonnet 4, Haiku 4.5 and later. Not supported on Microsoft Foundry.</li>
+    <li>See it live: run <code>/context</code> with several servers connected. Deferred MCP tools are listed by name only; a schema appears after the model calls <code>ToolSearch</code>.</li>
+  </ul>
+  <p class="muted">Sources: <a href="https://code.claude.com/docs/en/agent-sdk/tool-search" target="_blank" rel="noopener">code.claude.com · Tool search</a> · <a href="https://code.claude.com/docs/en/mcp" target="_blank" rel="noopener">code.claude.com · MCP</a>. Checked on 4 Dec 2026.</p>
+</template>
+
+<template id="d-harness-src" data-title="Harnesses · sources">
+  <ul>
+    <li>Model dependence. Claude Code: “Claude Code uses tool search on Claude Opus 4, Claude Sonnet 4, Claude Haiku 4.5, and later models… On earlier models, Claude Code loads all MCP tools upfront” (<a href="https://code.claude.com/docs/en/mcp" target="_blank" rel="noopener">code.claude.com · MCP</a>). Codex: tools are deferred only when <code>model_info.supports_search_tool</code> is true (source below). OpenCode maintainer: “OpenCode V2 provides model-independent tool discovery through Code Mode… including on OpenAI-compatible backends” (<a href="https://github.com/anomalyco/opencode/issues/49645" target="_blank" rel="noopener">issue #49645</a>).</li>
+    <li>Codex, from the source code on <code>main</code> (5 Dec 2026):
+      <ul>
+        <li><a href="https://github.com/openai/codex/blob/main/codex-rs/features/src/lib.rs" target="_blank" rel="noopener">codex-rs/features/src/lib.rs</a>: “tool_search is always enabled”; “MCP tools are always deferred when tool_search is available”. <code>CodeMode</code>: stage <code>UnderDevelopment</code>, off by default.</li>
+        <li><a href="https://github.com/openai/codex/blob/main/codex-rs/core/src/tools/spec_plan.rs" target="_blank" rel="noopener">codex-rs/core/src/tools/spec_plan.rs</a>: a tool is deferred when <code>model_info.supports_search_tool</code> is true, otherwise direct; <code>omit_tools_from</code> per server removes an exposure (direct, deferred or code mode).</li>
+        <li>The surfaces came with <a href="https://github.com/openai/codex/pull/36781" target="_blank" rel="noopener">PR #36781</a>, merged 3 Aug 2026. The Codex docs in the repo (<code>docs/config.md</code>) don't describe tool search yet, so the code is the primary source.</li>
+      </ul>
+    </li>
+    <li>OpenCode: <a href="https://opencode.ai/docs/mcp-servers/" target="_blank" rel="noopener">opencode.ai · MCP servers</a>, server option <code>codemode</code>: “Set to false to expose tools directly instead of through Code Mode. Defaults to true.” v1 loaded all schemas at startup (<a href="https://github.com/anomalyco/opencode/issues/9350" target="_blank" rel="noopener">issue #9350</a>). Code Mode: “execute runs JavaScript in Code Mode so the agent can call and combine tools from the catalog… without adding every intermediate value to the model context”; MCP tools are reached “through execute under the server's namespace” (<a href="https://opencode.ai/docs/tools/" target="_blank" rel="noopener">opencode.ai · Tools</a>). The <code>search(...)</code> call inside <code>execute</code> is from a maintainer's comment on <a href="https://github.com/anomalyco/opencode/issues/49645" target="_blank" rel="noopener">issue #49645</a>; the script on the slide is simplified.</li>
+    <li>Other CLIs with tool search: <a href="https://docs.github.com/en/copilot/concepts/agents/copilot-cli/tool-search" target="_blank" rel="noopener">GitHub Copilot CLI</a> (skips search below about 30 tools; <code>deferTools</code> per server), <a href="https://kiro.dev/docs/cli/mcp/tool-search/" target="_blank" rel="noopener">Kiro</a>.</li>
+  </ul>
+  <p class="muted">Checked on 4 Dec 2026. These tools change fast; re-check before the session.</p>
+</template>
+
+<template id="d-manage-src" data-title="Keeping many servers under control (Claude Code)">
+  <ol>
+    <li><b>Measure first.</b> <code>/context</code> shows tokens per server, <code>/mcp</code> shows which servers are on.</li>
+    <li><b>Scope servers.</b> User scope (<code>~/.claude.json</code>) only for servers you need in every project; project servers go to the project's <code>.mcp.json</code>.</li>
+    <li><b>Switch off what this project doesn't need.</b> The <code>/mcp</code> toggle is stored per project under <code>disabledMcpServers</code>.</li>
+    <li><b>Turn off claude.ai connectors where they don't belong.</b> <code>"disableClaudeAiConnectors": true</code>, or <code>deniedMcpServers</code> for one server.</li>
+    <li><b>Prefer a CLI plus a skill where a CLI exists</b> (<code>gh</code>, <code>aws</code>): almost no tokens until used.</li>
+    <li><b>Deny tools you never want.</b> A <code>permissions.deny</code> rule with a tool name (<code>mcp__jira__deleteIssue</code>) or a glob (<code>mcp__jira__*</code>) removes it from the model's context.</li>
+    <li><b>Give a heavy server to a subagent</b> with a narrow tool list; only its summary comes back.</li>
+    <li><b>Watch output size, not only schemas.</b> <code>MAX_MCP_OUTPUT_TOKENS</code>, default 25,000; larger results are saved to a file.</li>
+  </ol>
+  <p class="muted">Source: <a href="https://code.claude.com/docs/en/mcp" target="_blank" rel="noopener">code.claude.com · MCP</a>, checked on 4 Dec 2026.</p>
+</template>
+
+<template id="d-config-src" data-title="Config examples · sources">
+  <ul>
+    <li>Claude Code: <code>alwaysLoad</code> (“Exempt a server from deferral”; <code>false</code> keeps even author-marked tools deferred), <code>ENABLE_TOOL_SEARCH</code> values and the settings <code>env</code> field: <a href="https://code.claude.com/docs/en/mcp" target="_blank" rel="noopener">code.claude.com · MCP</a>.</li>
+    <li>Claude Code: “A tool matched by a bare-name glob deny rule is removed from Claude's context, the same as a bare tool name”: <a href="https://code.claude.com/docs/en/permissions" target="_blank" rel="noopener">code.claude.com · Permissions</a>.</li>
+    <li>OpenCode v2: servers under <code>mcp.servers</code>; <code>codemode</code> “Set to false to expose tools directly instead of through Code Mode. Defaults to true”; <code>disabled</code>; tools named <code>&lt;server&gt;_&lt;tool&gt;</code>; “Use permission actions to hide or deny tools without disconnecting their server”: <a href="https://opencode.ai/docs/mcp-servers/" target="_blank" rel="noopener">opencode.ai · MCP servers</a>.</li>
+  </ul>
+  <p class="muted">Checked on 6 Dec 2026. Both files are plain JSON here; <code>.mcp.json</code> does not allow comments, the <code>//</code> lines only name the file.</p>
+</template>
+
+<template id="d-ide-src" data-title="IDEs · sources">
+  <ul>
+    <li>Cursor, files per server, static context with tool names, status and re-auth, “a flat index would scatter tools”, 46.9% in an A/B test (high variance by number of MCP servers): <a href="https://cursor.com/blog/dynamic-context-discovery" target="_blank" rel="noopener">Cursor blog · Dynamic context discovery</a>, 6 Jan 2026.</li>
+    <li>Cursor 40-tool limit before that: Cursor docs, “Tool Quantity”: “Currently, Cursor will only send the first 40 tools to the Agent” (<a href="http://web.archive.org/web/20250602213744/https://docs.cursor.com/context/model-context-protocol" target="_blank" rel="noopener">archived copy, 2 Jun 2025</a>).</li>
+    <li>Cursor is now Grok Build: cursor.com shows “Cursor is now Grok Build”, and the docs redirect to <a href="https://docs.grok.com/build/agents-window/mcp" target="_blank" rel="noopener">docs.grok.com · MCP</a> (servers in <code>mcp.json</code>, <code>.cursor/mcp.json</code> still read, toggles in Customize). The current docs don't mention a tool cap.</li>
+    <li>VS Code: “Cannot have more than 128 tools per request”, Configure Tools, the experimental <code>github.copilot.chat.virtualTools.threshold</code> (0 turns grouping off): <a href="https://code.visualstudio.com/docs/agents/run/tools" target="_blank" rel="noopener">VS Code docs · Tools</a>.</li>
+    <li>Virtual tools: embedding clusters with a model-written summary, embedding-guided routing, 40 → 13 core tools, coverage 94.5% vs 69.0%, about 400 ms lower latency: <a href="https://github.blog/ai-and-ml/github-copilot/how-were-making-github-copilot-smarter-with-fewer-tools/" target="_blank" rel="noopener">GitHub blog · smarter with fewer tools</a>, 19 Nov 2025.</li>
+  </ul>
+  <p class="muted">Checked on 5 Dec 2026, all first-party: vendor docs and blogs. IDE behaviour changes between versions; check yours.</p>
+</template>
+
+<template id="d-claude-api" data-title="Claude API · tool search in code">
+<pre class="code">tools = [
+  {<span class="s">"type"</span>: <span class="s">"tool_search_tool_bm25_20251119"</span>,
+   <span class="s">"name"</span>: <span class="s">"tool_search_tool_bm25"</span>},
+  {<span class="s">"name"</span>: <span class="s">"jira_create_issue"</span>, ...,
+   <span class="s">"defer_loading"</span>: <span class="k">True</span>},  <span class="c"># hidden until found</span>
+  ...
+]</pre>
+  <ul>
+    <li>Search returns <code>tool_reference</code> blocks; the API expands them into full definitions.</li>
+    <li>Regex variant: <code>tool_search_tool_regex_20251119</code>. You can also write your own search tool (e.g. on embeddings) that returns <code>tool_reference</code> blocks.</li>
+    <li>Keep at least one tool non-deferred, or the API returns a 400.</li>
+  </ul>
+</template>
+
+<template id="d-fw-src" data-title="Frameworks · sources">
+  <ul>
+    <li><a href="https://github.com/langchain-ai/langgraph-bigtool" target="_blank" rel="noopener">langgraph-bigtool</a>: tools stored as <code>"name: description"</code> in a Store with an embedding index (memory or Postgres); <code>retrieve_tools</code> returns tool IDs (limit 2 by default); <code>selected_tool_ids</code> in state; custom retrieval via <code>retrieve_tools_function</code> · <a href="https://langchain-ai.github.io/langgraph/how-tos/many-tools" target="_blank" rel="noopener">LangGraph · many tools</a>.</li>
+    <li><a href="https://developers.llamaindex.ai/python/examples/agent/openai_agent_retrieval/" target="_blank" rel="noopener">LlamaIndex · Retrieval-Augmented Agents</a> · <a href="https://developers.llamaindex.ai/python/examples/tools/mcp/" target="_blank" rel="noopener">LlamaIndex · MCP tools</a>.</li>
+    <li><a href="https://openai.github.io/openai-agents-python/mcp" target="_blank" rel="noopener">OpenAI Agents SDK · MCP</a> (<code>tool_filter</code>, <code>create_static_tool_filter</code>; parameter names differ between versions) · <a href="https://developers.openai.com/api/docs/guides/tools-tool-search" target="_blank" rel="noopener">OpenAI API · Tool search</a> (newer GPT models only).</li>
+    <li><a href="https://code.claude.com/docs/en/agent-sdk/tool-search" target="_blank" rel="noopener">Claude Agent SDK · Tool search</a> · Anthropic API docs, “Tool search tool”.</li>
+    <li>Research on the same idea: ScaleMCP (arXiv 2505.06416), Graph RAG-Tool Fusion (arXiv 2502.07223).</li>
+  </ul>
+  <p class="muted">Checked on 4 Dec 2026.</p>
+</template>
+
+<template id="d-ollama-src" data-title="Ollama and the threshold · sources">
+  <ul>
+    <li><a href="https://docs.ollama.com/context-length" target="_blank" rel="noopener">Ollama docs · Context length</a>: defaults by VRAM, at least 64,000 tokens suggested for agents, web search and coding; <code>OLLAMA_CONTEXT_LENGTH</code>. Older doc pages list other defaults (2048, 4096), so check your version.</li>
+    <li>~30 tools: <a href="https://docs.github.com/en/copilot/concepts/agents/copilot-cli/tool-search" target="_blank" rel="noopener">GitHub Copilot CLI · Tool search</a>.</li>
+  </ul>
+  <p class="muted">Checked on 4 Dec 2026.</p>
+</template>
+
+<script>
+(function(){
+  const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+  const slides=$$(".slide"), n=slides.length;
+  let i=0;
+
+  const parts=[];
+  slides.forEach((s,k)=>{ if(s.dataset.plabel) parts.push({p:+s.dataset.part,label:s.dataset.plabel,at:k}); });
+  $("#tracker").innerHTML=parts.map(p=>`<button data-part="${p.p}"><b>${p.p}</b>${p.label}</button>`).join("");
+  $$("#tracker button").forEach(b=>b.onclick=()=>{ const d=parts.find(x=>x.p===+b.dataset.part); if(d) show(d.at); });
+
+  function show(k){
+    i=Math.max(0,Math.min(n-1,k));
+    slides.forEach((s,j)=>s.classList.toggle("on",j===i));
+    const p=+slides[i].dataset.part;
+    $("#counter").textContent=(i+1)+" / "+n;
+    $("#progress").style.width=((i+1)/n*100)+"%";
+    $$("#tracker button").forEach(b=>{ const bp=+b.dataset.part; b.classList.toggle("on",bp===p); b.classList.toggle("done",bp<p); });
+    slides[i].scrollTop=0;
+    if(location.hash!=="#"+(i+1)) history.replaceState(null,"","#"+(i+1));
+  }
+  function go(d){ show(i+d); }
+
+  function openDetail(id){
+    const tpl=document.getElementById(id); if(!tpl) return;
+    $("#modalTitle").textContent=tpl.dataset.title||"";
+    const body=$("#modalBody"); body.innerHTML=""; body.appendChild(tpl.content.cloneNode(true));
+    const m=$("#modal"); if(typeof m.showModal==="function") m.showModal(); else m.setAttribute("open","");
+  }
+  function closeModal(){ const m=$("#modal"); if(m.open){ if(typeof m.close==="function") m.close(); else m.removeAttribute("open"); } }
+
+  document.addEventListener("click",e=>{ const b=e.target.closest("[data-detail]"); if(b) openDetail(b.dataset.detail); });
+  $("#modalClose").onclick=closeModal;
+  $("#modal").addEventListener("click",e=>{ if(e.target.id==="modal") closeModal(); });
+  $("#prevBtn").onclick=()=>go(-1);
+  $("#nextBtn").onclick=()=>go(1);
+
+  function toggleTheme(){ const r=document.documentElement; const dark=r.dataset.theme?r.dataset.theme==="dark":matchMedia("(prefers-color-scheme: dark)").matches; r.dataset.theme=dark?"light":"dark"; try{localStorage.setItem("m1-theme",r.dataset.theme)}catch(e){} }
+  $("#themeBtn").onclick=toggleTheme;
+
+  document.addEventListener("keydown",e=>{
+    if(e.metaKey||e.ctrlKey||e.altKey) return;
+    if($("#modal").open){ if(e.key==="Escape") closeModal(); return; }
+    const k=e.key;
+    if(k==="ArrowRight"||k==="PageDown"||k===" "){ e.preventDefault(); go(1); }
+    else if(k==="ArrowLeft"||k==="PageUp"){ e.preventDefault(); go(-1); }
+    else if(k==="Home"){ show(0); }
+    else if(k==="End"){ show(n-1); }
+    else if(k==="t"||k==="T"){ toggleTheme(); }
+    else if(k==="f"||k==="F"){ if(!document.fullscreenElement) document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen(); else document.exitFullscreen(); }
+    else if(/^[1-9]$/.test(k)){ const btns=slides[i].querySelectorAll(".more button"); const b=btns[+k-1]; if(b) b.click(); }
+  });
+
+  try{ const th=localStorage.getItem("m1-theme"); if(th) document.documentElement.dataset.theme=th; }catch(e){}
+  window.addEventListener("hashchange",()=>{ const k=parseInt(location.hash.slice(1),10); if(k) show(k-1); });
+  const h=parseInt(location.hash.slice(1),10);
+  show(h?h-1:0);
+})();
+</script>
+</body>
+</html>

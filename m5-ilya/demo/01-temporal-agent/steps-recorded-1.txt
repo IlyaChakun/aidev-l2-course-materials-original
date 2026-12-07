@@ -1,0 +1,21 @@
+# Demo 1 from the recorded run r11 (2026-12-03, gpt-4o-mini, real model calls). No server, no key: the same story, read from saved files.
+
+# What: the first lines of the activity journal of run r11.
+# Point: ticket 302 started; the paid model call of turn 1 finished and asked for lookup_payments; the 15 s payment lookup started.
+sed -n '1,4p' recorded/journal-r11.txt
+
+# What: events 5-11 of the run's history on the Temporal server. The worker was killed with SIGKILL at 13:47:39, while the lookup ran.
+# Point: event 7 stores the finished model call with its answer; event 11 schedules the lookup, which never completed. The server knows exactly where the run stopped.
+sed -n '7,13p' recorded/history-r11.txt
+
+# What: the journal lines written by the new worker.
+# Point: lookup_payments ran again as attempt=2, about 4 s after the kill (its heartbeat went silent); the model was NOT asked again for turn 1.
+sed -n '5,6p' recorded/journal-r11.txt
+
+# What: turn 2 and the next event in the history.
+# Point: the model asked propose_refund; the run then started a 3-day timer (event 23) and waits for a human with no process busy.
+sed -n '7,8p' recorded/journal-r11.txt; sed -n '25p' recorded/history-r11.txt
+
+# What: counts the turn-1 model calls in the whole run.
+# Point: 1. The crash cost one repeated payment lookup, not a repeated paid model call.
+grep -c 'turn=1' recorded/journal-r11.txt

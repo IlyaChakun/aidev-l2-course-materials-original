@@ -1,0 +1,15 @@
+# Run r11, 2026-12-03, gpt-4o-mini, temporal CLI 1.10.1 (server 1.32.2), temporalio 1.37.0, openai 3.63.0
+13:47:34  llm_step         attempt=1  start  turn=1
+13:47:36  llm_step         attempt=1  done   asks=lookup_payments tokens=170+17
+13:47:36  lookup_payments  attempt=1  start  customer=acme-team
+13:47:43  lookup_payments  attempt=2  start  customer=acme-team
+13:47:58  lookup_payments  attempt=2  done   rows=2
+13:47:58  llm_step         attempt=1  start  turn=2
+13:48:01  llm_step         attempt=1  done   asks=propose_refund tokens=266+38
+13:48:17  update_ticket    attempt=1  start  key=ticket-r11:update_ticket
+13:48:17  update_ticket    attempt=1  WROTE  then=worker-dies-before-reporting
+13:48:23  update_ticket    attempt=2  start  key=ticket-r11:update_ticket
+13:48:23  update_ticket    attempt=2  skip   reason=key-already-written
+
+# outbox
+('ticket-r11:update_ticket', 302, 'pay_8812', 'I have identified a duplicate payment and proposed a refund for the second charge.')
