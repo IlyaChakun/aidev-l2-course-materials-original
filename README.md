@@ -15,6 +15,7 @@ The repository is filled in as the course goes: a module's materials are publish
 ├── planning/   ← Course project planning: templates and examples for four tracks
 ├── guides/     ← Cross-cutting guides outside the module program
 ├── other-slides/ ← Presentations outside the module program
+├── ai-coding-mock-interview/ ← A 45-minute AI coding mock interview: starter project, cheat sheet, examples
 └── ...         ← M4–M7 are added as the course progresses
 ```
 
@@ -113,6 +114,14 @@ Not tied to a module: useful from the first week until the defense.
   the task, eight anti-patterns. Same self-contained HTML: download it and open it with a double click.
 
 Outside the module program: not tied to the homework of a specific module.
+
+### AI coding mock interview
+
+- **[boxlite mock interview](ai-coding-mock-interview/)** — a small Java codebase for a 45-minute
+  practice interview with an AI assistant: fix failing tests, add a feature, improve search.
+  Comes with a one-page cheat sheet ([ai-coding-interview-sheet.html](ai-coding-mock-interview/ai-coding-interview-sheet.html))
+  and, in [examples/](ai-coding-mock-interview/examples/), two ADRs and a performance test for step 3
+  as an example of how to write up and measure a solution. The solution code is not included.
 
 ## How to use this
 

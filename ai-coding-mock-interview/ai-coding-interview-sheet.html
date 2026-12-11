@@ -1,0 +1,278 @@
+<meta charset="utf-8">
+<title>AI Coding Interview Sheet</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: a to-scale 45-minute bar, then phases in order; side notes sit right when wide, below when narrow.
+   Yellow marker always means "your own thinking goes here". */
+:root {
+  --bg: #f4f7f8;
+  --panel: #e6edef;
+  --fg: #14252b;
+  --muted: #4b6068;
+  --line: #c5d2d6;
+  --accent: #0a6274;
+  --marker: #ffe27a;
+  --marker-fg: #2b2300;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #10191d; --panel: #1b282d; --fg: #e3ecee; --muted: #9db1b8;
+    --line: #33454c; --accent: #6fc7d9; --marker: #e3c14b; --marker-fg: #211a00;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #10191d; --panel: #1b282d; --fg: #e3ecee; --muted: #9db1b8;
+  --line: #33454c; --accent: #6fc7d9; --marker: #e3c14b; --marker-fg: #211a00;
+  color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg);
+  font: 400 15px/1.45 var(--sans);
+}
+.page {
+  max-width: 1180px; margin-inline: auto; padding-block: 24px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 24px;
+}
+h1, h2, p, ul, ol { margin: 0; }
+h1 { font-size: 28px; line-height: 1.15; font-weight: 700; letter-spacing: -0.01em; text-wrap: balance; }
+h2 { font-size: 18px; line-height: 1.25; font-weight: 600; }
+ul, ol { padding-left: 18px; display: grid; gap: 4px; }
+mark { background: var(--marker); color: var(--marker-fg); padding: 0 4px; border-radius: 2px; }
+.head { display: grid; gap: 8px; }
+.sub { color: var(--muted); max-width: 68ch; }
+
+.bar { display: grid; grid-template-columns: 6fr 8fr 12fr 12fr 5fr 2fr; gap: 2px; }
+.bar a {
+  min-width: 0; background: var(--accent); color: var(--bg); text-decoration: none;
+  height: 34px; display: flex; align-items: center; padding-inline: 8px;
+  font-size: 13px; font-weight: 600; overflow: hidden; white-space: nowrap;
+}
+.bar a:last-child { padding: 0; }
+
+.cols { display: grid; gap: 32px; }
+.phases { display: grid; min-width: 0; }
+.phase {
+  display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px 16px;
+  padding-block: 16px; border-top: 1px solid var(--line); scroll-margin-top: 8px;
+}
+.time { font: 500 15px/1.5 var(--mono); color: var(--accent); font-variant-numeric: tabular-nums; }
+.body { display: grid; gap: 10px; min-width: 0; }
+.prompts { display: grid; gap: 6px; }
+.prompt {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: start;
+  background: var(--panel); padding: 8px 8px 8px 12px; border-radius: 4px;
+}
+.prompt p { font: 400 13px/1.5 var(--mono); overflow-wrap: anywhere; }
+.prompt button {
+  font: 600 12px/1 var(--sans); color: var(--accent); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 4px; padding: 7px 0; width: 62px; cursor: pointer;
+}
+.prompt button:hover { border-color: var(--accent); }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.notes { display: grid; gap: 24px; align-content: start; min-width: 0; }
+.note { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 16px; }
+.gate { background: var(--marker); color: var(--marker-fg); padding: 14px 16px; border-radius: 4px; display: grid; gap: 6px; }
+.gate p { font-size: 16px; font-weight: 500; }
+
+@media (min-width: 940px) {
+  .cols { grid-template-columns: minmax(0, 1fr) 330px; }
+}
+@media (max-width: 520px) {
+  .phase { grid-template-columns: minmax(0, 1fr); }
+  .bar a { font-size: 11px; padding-inline: 4px; }
+}
+</style>
+
+<div class="page">
+  <header class="head">
+    <h1><mark>Say your guess first.</mark> Then ask the AI.</h1>
+    <p class="sub">Take 20 seconds to form an opinion, even a rough one. You decide, the AI types and checks. In the prompts, yellow is the part you fill in.</p>
+  </header>
+
+  <nav class="bar" aria-label="45-minute plan, drawn to scale">
+    <a href="#orient">Orient</a>
+    <a href="#fix">Fix</a>
+    <a href="#build">Build</a>
+    <a href="#improve">Improve</a>
+    <a href="#review">Review</a>
+    <a href="#wrap" aria-label="Wrap up" title="Wrap up"></a>
+  </nav>
+
+  <div class="cols">
+    <main class="phases">
+
+      <section class="phase" id="orient">
+        <div class="time">0&ndash;6</div>
+        <div class="body">
+          <h2>Orient</h2>
+          <ul>
+            <li>Read the task yourself. Run the tests right away.</li>
+            <li>Skim public method names, then read <strong>one</strong> main flow end to end.</li>
+            <li>Write down 2&ndash;3 rules that must always hold.</li>
+          </ul>
+          <div class="prompts">
+            <div class="prompt"><p>Run the tests. List each failure with its message and location. Don't suggest fixes yet.</p><button type="button">Copy</button></div>
+            <div class="prompt"><p>List the public methods of <mark>[class]</mark>, one line each. Skip the internals.</p><button type="button">Copy</button></div>
+            <div class="prompt"><p>I think these rules must always hold: <mark>[rules]</mark>. Check them against the code. What did I miss?</p><button type="button">Copy</button></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="phase" id="fix">
+        <div class="time">6&ndash;14</div>
+        <div class="body">
+          <h2>Fix</h2>
+          <ul>
+            <li>Name the cause out loud before you ask.</li>
+            <li>Fix the code, not the test. Add a test for the gap.</li>
+            <li>After every bug, look for the same bug elsewhere.</li>
+          </ul>
+          <div class="prompts">
+            <div class="prompt"><p>I think <mark>[test]</mark> fails because <mark>[reason]</mark>. Confirm or correct me from the code. Don't edit yet.</p><button type="button">Copy</button></div>
+            <div class="prompt"><p>Find other places that can break the same rule: <mark>[rule]</mark>. Include cases where an exception is thrown halfway.</p><button type="button">Copy</button></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="phase" id="build">
+        <div class="time">14&ndash;26</div>
+        <div class="body">
+          <h2>Build the feature</h2>
+          <ul>
+            <li>Decide first: who may do it, what it costs, what can fail, in which order you check.</li>
+            <li>Say why for each decision. Name the test cases yourself.</li>
+            <li>Failing tests, then code, then read the diff.</li>
+          </ul>
+          <div class="prompts">
+            <div class="prompt"><p>My design: <mark>[decisions and why]</mark>. What am I missing? Don't write code yet.</p><button type="button">Copy</button></div>
+            <div class="prompt"><p>Add a stub and failing tests for: <mark>[cases]</mark>. Suggest up to 3 cases I missed. No logic yet.</p><button type="button">Copy</button></div>
+            <div class="prompt"><p>Implement it until the tests pass. Reuse existing helpers. Don't change the tests or unrelated code.</p><button type="button">Copy</button></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="phase" id="improve">
+        <div class="time">26&ndash;38</div>
+        <div class="body">
+          <h2>Improve or extend</h2>
+          <ul>
+            <li>Reread the task wording. Name the bottleneck and its cost, such as O(all items).</li>
+            <li>Measure before you change anything. Compare two options.</li>
+            <li>Not started by minute 30? Explain the solution instead of coding it.</li>
+          </ul>
+          <div class="prompts">
+            <div class="prompt"><p>I think <mark>[method]</mark> is slow because <mark>[reason]</mark>. Write one small benchmark so we can compare before and after.</p><button type="button">Copy</button></div>
+            <div class="prompt"><p>I prefer <mark>[option]</mark> because <mark>[reason]</mark>. The cost is <mark>[tradeoff]</mark>. Where would it break?</p><button type="button">Copy</button></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="phase" id="review">
+        <div class="time">38&ndash;43</div>
+        <div class="body">
+          <h2>Review (never skip this)</h2>
+          <ul>
+            <li>Read the whole diff yourself. Remove unused imports and leftovers.</li>
+            <li>Run all tests one last time.</li>
+          </ul>
+          <div class="prompts">
+            <div class="prompt"><p>Review all our changes and the code they touch. Give the 3 most serious bugs, each with a concrete failing scenario. Skip style.</p><button type="button">Copy</button></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="phase" id="wrap">
+        <div class="time">43&ndash;45</div>
+        <div class="body">
+          <h2>Wrap up out loud</h2>
+          <p>&ldquo;I fixed <mark>[bugs]</mark> and added <mark>[feature]</mark>. The main tradeoff is <mark>[tradeoff]</mark>. With more time I would <mark>[next step]</mark>.&rdquo;</p>
+        </div>
+      </section>
+    </main>
+
+    <aside class="notes">
+      <section class="gate">
+        <h2>Before you accept any plan or code</h2>
+        <p>&ldquo;This changes ___. The main risk is ___. I'll check it with ___.&rdquo;</p>
+        <div>Can't finish the sentence? Don't accept yet.</div>
+      </section>
+
+      <section class="note">
+        <h2>No ideas? Ask yourself</h2>
+        <ul>
+          <li>Which existing method is this similar to?</li>
+          <li>Who may do it, and who pays?</li>
+          <li>What if it fails halfway?</li>
+          <li>What if there is 100x more data?</li>
+        </ul>
+        <div class="prompts">
+          <div class="prompt"><p>Give me two options for <mark>[problem]</mark> with their downsides. Don't recommend one.</p><button type="button">Copy</button></div>
+          <div class="prompt"><p>Explain <mark>[method]</mark> in 5 short lines. I think it does <mark>[guess]</mark>.</p><button type="button">Copy</button></div>
+        </div>
+      </section>
+
+      <section class="note">
+        <h2>Mistakes to avoid</h2>
+        <ul>
+          <li>Picking &ldquo;Recommended&rdquo; without saying why.</li>
+          <li>Approving a plan you haven't read.</li>
+          <li>Stopping because the tests are green.</li>
+          <li>Ignoring problems the AI listed. Say: fix now, later, or won't fix.</li>
+          <li>Going silent while the AI works. Say what you expect to see.</li>
+        </ul>
+      </section>
+
+      <section class="note">
+        <h2>Bugs worth a quick look</h2>
+        <ul>
+          <li>State changes before all checks pass.</li>
+          <li><code>&gt;</code> or <code>&gt;=</code> at the exact limit.</li>
+          <li>An add with no matching undo on delete.</li>
+          <li>Only one level checked in a tree.</li>
+          <li>Internal arrays or lists returned to callers.</li>
+          <li>Unknown id, empty input, duplicate name.</li>
+        </ul>
+      </section>
+
+      <section class="note">
+        <h2>Before you start</h2>
+        <ul>
+          <li>Ask which AI tools and notes are allowed.</li>
+          <li>Ask how long you have. With 60 minutes, add time to Build and Improve.</li>
+          <li>Ask what matters most if time runs out.</li>
+        </ul>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.prompt button').forEach(function (btn) {
+  var text = btn.parentElement.querySelector('p');
+  function show(label) {
+    btn.textContent = label;
+    setTimeout(function () { btn.textContent = 'Copy'; }, 1500);
+  }
+  function selectText() {
+    var range = document.createRange();
+    range.selectNodeContents(text);
+    var sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    show('Selected');
+  }
+  btn.addEventListener('click', function () {
+    try {
+      navigator.clipboard.writeText(text.textContent).then(function () { show('Copied'); }, selectText);
+    } catch (e) { selectText(); }
+  });
+});
+</script>

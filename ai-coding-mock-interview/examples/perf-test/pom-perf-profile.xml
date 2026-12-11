@@ -1,0 +1,27 @@
+<!--
+  Changes to pom.xml for SearchPerfTest. Merge the three parts below into the
+  matching sections of pom.xml. Result:
+    mvn test         runs the normal tests and skips anything tagged "perf"
+    mvn test -Pperf  runs only the tests tagged "perf"
+-->
+
+<!-- 1. In <properties>: exclude the perf tag by default. -->
+<surefire.groups></surefire.groups>
+<surefire.excludedGroups>perf</surefire.excludedGroups>
+
+<!-- 2. In the maven-surefire-plugin <plugin> element: pass the tags to surefire. -->
+<configuration>
+  <groups>${surefire.groups}</groups>
+  <excludedGroups>${surefire.excludedGroups}</excludedGroups>
+</configuration>
+
+<!-- 3. After </build>: a profile that switches to the perf tests. -->
+<profiles>
+  <profile>
+    <id>perf</id>
+    <properties>
+      <surefire.groups>perf</surefire.groups>
+      <surefire.excludedGroups></surefire.excludedGroups>
+    </properties>
+  </profile>
+</profiles>
